@@ -15,6 +15,23 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v7
 
+      - name: Check signing secret format
+        continue-on-error: true
+        env:
+          SIGNING_KEY_BASE64: ${{ secrets.SIGNING_KEY_BASE64 }}
+        run: |
+          printf '%s' "$SIGNING_KEY_BASE64" | tr -d '[:space:]' > "$RUNNER_TEMP/ks.b64"
+          echo "b64_chars=$(wc -c < "$RUNNER_TEMP/ks.b64")"
+          if base64 --decode "$RUNNER_TEMP/ks.b64" > "$RUNNER_TEMP/check.jks"; then
+            echo "base64_decode=ok"
+            echo "decoded_bytes=$(wc -c < "$RUNNER_TEMP/check.jks")"
+            echo "decoded_sha256=$(sha256sum "$RUNNER_TEMP/check.jks" | awk '{print $1}')"
+            echo "header_hex=$(od -An -tx1 -N4 "$RUNNER_TEMP/check.jks" | tr -d ' \n')"
+          else
+            echo "base64_decode=failed"
+          fi
+          rm -f "$RUNNER_TEMP/ks.b64" "$RUNNER_TEMP/check.jks"
+
       - name: Set up JDK 17
         uses: actions/setup-java@v6
         with:
@@ -27,9 +44,15 @@ jobs:
           gradle-version: wrapper
 
       - name: Build shrunk release APK
+        id: build_apk
         run: |
           chmod +x ./gradlew
           ./gradlew assembleRelease --no-daemon --max-workers=2 -Dorg.gradle.jvmargs="-Xmx4096m -XX:MaxMetaspaceSize=512m -Dfile.encoding=UTF-8"
+          APK_IN=$(find app/build/outputs/apk/release -maxdepth 1 -name "*unsigned*.apk" | head -n 1)
+          test -n "$APK_IN" || { echo "No unsigned release APK found"; exit 1; }
+          mkdir -p dist
+          cp "$APK_IN" dist/citigen-arm64-release-unsigned.apk
+          ls -lh dist/citigen-arm64-release-unsigned.apk
 
       - name: Show R8 missing rules (on failure)
         if: failure()
@@ -42,17 +65,17 @@ jobs:
           fi
 
       - name: Sign release APK
+        id: sign_apk
         env:
           SIGNING_KEY_BASE64: ${{ secrets.SIGNING_KEY_BASE64 }}
           KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
           KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
         run: |
-          APK_IN=$(find app/build/outputs/apk/release -maxdepth 1 -name "*unsigned*.apk" | head -n 1)
-          test -n "$APK_IN" || { echo "No unsigned release APK found"; exit 1; }
-          printf '%s' "$SIGNING_KEY_BASE64" | base64 --decode > "$RUNNER_TEMP/release.jks"
+          APK_IN="dist/citigen-arm64-release-unsigned.apk"
+          test -f "$APK_IN" || { echo "No unsigned release APK found"; exit 1; }
+          printf '%s' "$SIGNING_KEY_BASE64" | tr -d '[:space:]' | base64 --decode > "$RUNNER_TEMP/release.jks"
           BT=$(find "$ANDROID_HOME/build-tools" -maxdepth 1 -mindepth 1 | sort -V | tail -n 1)
-          mkdir -p dist
           "$BT/apksigner" sign \
             --ks "$RUNNER_TEMP/release.jks" \
             --ks-key-alias "$KEY_ALIAS" \
@@ -68,7 +91,15 @@ jobs:
           ls -lh dist/citigen-arm64-release-signed.apk
 
       - name: Upload signed APK artifact
+        if: steps.sign_apk.outcome == 'success'
         uses: actions/upload-artifact@v7
         with:
           path: dist/citigen-arm64-release-signed.apk
+          archive: false
+
+      - name: Upload unsigned APK fallback
+        if: always() && steps.build_apk.outcome == 'success' && steps.sign_apk.outcome != 'success'
+        uses: actions/upload-artifact@v7
+        with:
+          path: dist/citigen-arm64-release-unsigned.apk
           archive: false
