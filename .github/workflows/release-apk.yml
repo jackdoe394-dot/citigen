@@ -28,11 +28,17 @@ jobs:
 
       - name: Build shrunk release APK
         run: |
-          if [ -f ./gradlew ]; then
-            chmod +x ./gradlew
-            ./gradlew assembleRelease --no-daemon
+          chmod +x ./gradlew
+          ./gradlew assembleRelease --no-daemon --max-workers=2 -Dorg.gradle.jvmargs="-Xmx4096m -XX:MaxMetaspaceSize=512m -Dfile.encoding=UTF-8"
+
+      - name: Show R8 missing rules (on failure)
+        if: failure()
+        run: |
+          if [ -f app/build/outputs/mapping/release/missing_rules.txt ]; then
+            echo "=== missing_rules.txt ==="
+            cat app/build/outputs/mapping/release/missing_rules.txt
           else
-            gradle assembleRelease --no-daemon
+            echo "No missing_rules.txt generated."
           fi
 
       - name: Sign release APK
