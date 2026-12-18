@@ -1,0 +1,13 @@
+*.jks
+*.keystore
+*.bak
+*.apk
+*.aab
+local.properties
+.gradle/
+build/
+app/build/
+keystore.properties
+*.idsig
+*.log
+.kotlin/

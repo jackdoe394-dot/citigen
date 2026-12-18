@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <dimen name="reader_edge_ball_size">45dp</dimen>
+    <dimen name="reader_radial_menu_width">220dp</dimen>
+    <dimen name="reader_radial_menu_height">400dp</dimen>
+    <dimen name="reader_ai_drawer_width">330dp</dimen>
+</resources>

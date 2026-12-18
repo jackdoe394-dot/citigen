@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Tablets and large foldables get larger touch targets and wider panels. -->
+    <dimen name="reader_edge_ball_size">52dp</dimen>
+    <dimen name="reader_radial_menu_width">260dp</dimen>
+    <dimen name="reader_radial_menu_height">460dp</dimen>
+    <dimen name="reader_ai_drawer_width">420dp</dimen>
+</resources>

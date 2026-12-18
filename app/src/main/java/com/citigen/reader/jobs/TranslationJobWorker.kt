@@ -1,0 +1,93 @@
+package com.citigen.reader.jobs
+
+import android.content.Context
+import androidx.work.CoroutineWorker
+import androidx.work.Data
+import androidx.work.ExistingWorkPolicy
+import androidx.work.OneTimeWorkRequestBuilder
+import androidx.work.WorkManager
+import androidx.work.WorkerParameters
+import com.citigen.reader.CitigenApp
+import com.citigen.reader.data.model.TranslationJob
+import com.citigen.reader.data.translation.BookTranslationService
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import java.io.File
+
+/**
+ * Runs one whole-book translation job in the background. One unique work per
+ * job id, so several translations can run at the same time while pause,
+ * cancel and continue only ever affect their own job.
+ */
+class TranslationJobWorker(
+    appContext: Context,
+    params: WorkerParameters,
+) : CoroutineWorker(appContext, params) {
+
+    override suspend fun doWork(): Result = withContext(Dispatchers.IO) {
+        val app = CitigenApp.instanceOrNull() ?: return@withContext Result.retry()
+        val jobId = inputData.getString(KEY_JOB_ID).orEmpty()
+        if (jobId.isBlank()) return@withContext Result.failure()
+        val job = app.translationJobRepository.get(jobId) ?: return@withContext Result.failure()
+        if (job.status == TranslationJob.STATUS_CANCELLED) return@withContext Result.failure()
+
+        showProgress("Translating ${job.bookTitle}", "Preparing the book…")
+
+        val service = BookTranslationService(
+            libraryRepository = app.libraryRepository,
+            parsers = app.parserRegistry,
+            jobs = app.translationJobRepository,
+            configProvider = { app.aiSettingsStore.currentConfig() },
+            translationModuleProvider = {
+                app.settingsRepository.settings.value.translation.module
+            },
+            workDir = File(applicationContext.cacheDir, "translation_export"),
+        )
+
+        when (val outcome = service.run(jobId)) {
+            is BookTranslationService.Outcome.Completed -> {
+                showCompletion(
+                    applicationContext,
+                    "Translated EPUB saved",
+                    "${outcome.title} is on your library shelf.",
+                )
+                Result.success()
+            }
+            BookTranslationService.Outcome.OutOfTokens -> {
+                showCompletion(
+                    applicationContext,
+                    "Out of tokens",
+                    "Open Settings → Translation progress and tap Continue later.",
+                )
+                Result.failure()
+            }
+            BookTranslationService.Outcome.Stopped -> Result.failure()
+            is BookTranslationService.Outcome.Failed -> {
+                showCompletion(applicationContext, "Translation failed", outcome.message)
+                Result.failure()
+            }
+        }
+    }
+
+    companion object {
+        const val KEY_JOB_ID = "job_id"
+        const val UNIQUE_PREFIX = "translation_job_"
+
+        fun uniqueName(jobId: String) = "$UNIQUE_PREFIX$jobId"
+    }
+}
+
+fun enqueueTranslationJob(context: Context, jobId: String) {
+    val request = OneTimeWorkRequestBuilder<TranslationJobWorker>()
+        .setInputData(Data.Builder().putString(TranslationJobWorker.KEY_JOB_ID, jobId).build())
+        .build()
+    WorkManager.getInstance(context).enqueueUniqueWork(
+        TranslationJobWorker.uniqueName(jobId),
+        ExistingWorkPolicy.REPLACE,
+        request,
+    )
+}
+
+fun cancelTranslationJob(context: Context, jobId: String) {
+    WorkManager.getInstance(context).cancelUniqueWork(TranslationJobWorker.uniqueName(jobId))
+}

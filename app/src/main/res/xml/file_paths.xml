@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<paths xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- Only imported books are shared (BookShareHelper). Everything else in
+         filesDir (datastore, art_cache, arkivism_imports, OCR exports) stays
+         private to the app. -->
+    <files-path
+        name="library_books"
+        path="books/" />
+</paths>
