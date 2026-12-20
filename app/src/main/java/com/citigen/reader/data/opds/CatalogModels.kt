@@ -59,6 +59,7 @@ data class CatalogSourceConfig(
 )
 
 object DefaultCatalogs {
+    const val BOOK_WORKER_ID = "citigen_book_worker"
     const val GUTENBERG_ID = "gutenberg"
     const val OPEN_LIBRARY_ID = "open_library"
     const val STANDARD_EBOOKS_ID = "standard_ebooks"
@@ -72,6 +73,7 @@ object DefaultCatalogs {
     const val DPLA_ID = "dpla"
 
     val entries: List<CatalogSourceConfig> = listOf(
+        CatalogSourceConfig(BOOK_WORKER_ID, "Book Worker", "https://citigen-books.jhonmer1.workers.dev/", CatalogKind.OPDS_20, "Cloudflare OPDS 2.0 book aggregator.", searchUrlTemplate = "https://citigen-books.jhonmer1.workers.dev/search?q={searchTerms}"),
         CatalogSourceConfig(GUTENBERG_ID, "Project Gutenberg", "https://www.gutenberg.org/ebooks/search.opds/", CatalogKind.OPDS_AUTO, "Public-domain classics (OPDS 1.2)."),
         CatalogSourceConfig(OPEN_LIBRARY_ID, "Open Library", "https://openlibrary.org/opds", CatalogKind.OPDS_20, "OPDS 2.0 catalog.", searchUrlTemplate = "https://openlibrary.org/opds/search?query={searchTerms}"),
         CatalogSourceConfig(STANDARD_EBOOKS_ID, "Standard Ebooks", "https://standardebooks.org", CatalogKind.PUBLIC_BOOKS, "Curated public-domain editions.", CatalogAuthType.BASIC, requiresLogin = false, prelistedNotice = "Optional: Patrons login in Settings", publicBookSource = "STANDARD_EBOOKS", optionalOpdsUrl = "https://standardebooks.org/feeds/opds"),

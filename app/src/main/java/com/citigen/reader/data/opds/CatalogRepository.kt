@@ -138,7 +138,16 @@ class CatalogRepository(
     }
 
     private suspend fun resolveSearchTemplate(cfg: CatalogSourceConfig, discovered: String?, creds: CatalogAuthCredentials?): String? {
-        val cand = cfg.searchUrlTemplate ?: discovered ?: defaultSearchTemplate(cfg.id) ?: return null
+        var r = cfg.searchUrlTemplate ?: discovered ?: defaultSearchTemplate(cfg.id)
+        if (r.isNullOrBlank()) r = feedCache.get(cfg.rootUrl)?.let { runCatching { OpdsFeedParser.parse(cfg.id, it.body, it.contentType, it.finalUrl, isFromCache = true).searchUrl }.getOrNull() }
+        if (r.isNullOrBlank()) {
+            val res = try { httpClient.get(cfg.rootUrl, authType = cfg.authType, credentials = creds) as? CatalogFetchResult.Success } catch (ce: CancellationException) { throw ce } catch (_: Exception) { null }
+            if (res != null) {
+                if (feedCache.shouldCache(cfg.rootUrl, isSearch = false, hasAuth = creds?.isConfigured() == true)) feedCache.put(cfg.rootUrl, res.finalUrl, res.contentType, res.etag, res.lastModified, res.bodyBytes)
+                r = runCatching { OpdsFeedParser.parse(cfg.id, res.bodyBytes, res.contentType, res.finalUrl).searchUrl }.getOrNull()
+            }
+        }
+        val cand = r?.takeIf { it.isNotBlank() } ?: return null
         if ("{searchTerms}" in cand) return cand
         val ok = httpClient.get(cand, accept = "application/opensearchdescription+xml, application/xml;q=0.9, */*;q=0.5", authType = cfg.authType, credentials = creds) as? CatalogFetchResult.Success ?: return null
         val p = XmlPullParserFactory.newInstance().apply { isNamespaceAware = true }.newPullParser()
@@ -165,6 +174,7 @@ class CatalogRepository(
             .replace(Regex("\\{[^{}]*\\}"), "")
 
     private fun defaultSearchTemplate(id: String): String? = when (id) {
+        DefaultCatalogs.BOOK_WORKER_ID -> "https://citigen-books.jhonmer1.workers.dev/search?q={searchTerms}"
         DefaultCatalogs.GUTENBERG_ID -> "https://www.gutenberg.org/ebooks/search.opds/?query={searchTerms}"
         DefaultCatalogs.OPEN_LIBRARY_ID -> "https://openlibrary.org/opds/search?query={searchTerms}"
         else -> null
