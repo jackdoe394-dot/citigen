@@ -162,6 +162,7 @@ object ArkivismImporter {
             entry
         }.onFailure {
             tempFile.delete()
+            if (it is kotlinx.coroutines.CancellationException) throw it
         }
     }
 
