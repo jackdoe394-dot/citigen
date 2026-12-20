@@ -1,108 +1,101 @@
 package com.citigen.reader.reader
 
 import android.graphics.Bitmap
+import android.graphics.Color
+import android.graphics.pdf.PdfRenderer
 import android.os.ParcelFileDescriptor
 import android.util.Log
-import com.ahmer.pdfium.PdfDocument
-import com.ahmer.pdfium.PdfiumCore
-import com.citigen.reader.CitigenApp
 import java.io.File
 import kotlin.math.sqrt
 
 /**
- * Fast native PDFium rendering and inspection backend, powered by AhmerPdfium.
+ * Native PDF inspection and rendering backend powered by Android's built-in PdfRenderer.
  *
- * Uses file-descriptor streaming (zero full-file JVM heap copy), caps every
- * rendered bitmap at 4M px (~8 MB in RGB_565) for crisp tablet rendering without
- * OOM spikes, and serializes native handle access across threads.
+ * Replaces direct AhmerPdfium 1.9.2 calls here to avoid SIGSEGV crashes inside
+ * DocumentFile::~DocumentFile() during startup close/switch cycles while keeping
+ * file-descriptor streaming, RGB_565 output, and the 4M px / 3200 px ceilings.
  */
 object PdfiumRuntime {
     private const val TAG = "PdfiumRuntime"
     internal const val MAX_RENDER_PIXELS = 4_000_000L // ~8 MB in RGB_565
     internal const val MAX_RENDER_SIDE_PX = 3_200
 
-    private var core: PdfiumCore? = null
-    private var document: PdfDocument? = null
+    private var renderer: PdfRenderer? = null
     private var openDescriptor: ParcelFileDescriptor? = null
     private var openPath: String? = null
     private val failedPaths = mutableSetOf<String>()
-    private var nativeUnavailable = false
 
     @Synchronized
-    private fun open(path: String): PdfDocument? {
-        if (nativeUnavailable || path in failedPaths) return null
-        if (openPath == path && document != null) return document
+    private fun open(path: String): PdfRenderer? {
+        if (path in failedPaths) return null
+        if (openPath == path && renderer != null) return renderer
         closeLocked()
         var descriptor: ParcelFileDescriptor? = null
-        var newCore: PdfiumCore? = null
+        var newRenderer: PdfRenderer? = null
         return try {
             val file = File(path)
             if (!file.isFile || file.length() <= 0L) return null
-            val context = CitigenApp.instance.applicationContext
-            newCore = PdfiumCore(context)
             descriptor = ParcelFileDescriptor.open(file, ParcelFileDescriptor.MODE_READ_ONLY)
-            val doc = newCore.newDocument(descriptor, null)
-            core = newCore
-            document = doc
+            newRenderer = PdfRenderer(descriptor)
+            renderer = newRenderer
             openDescriptor = descriptor
             openPath = path
-            doc
-        } catch (error: UnsatisfiedLinkError) {
-            runCatching { newCore?.close() }
-            runCatching { descriptor?.close() }
-            Log.w(TAG, "PDFium native libraries unavailable", error)
-            nativeUnavailable = true
-            null
+            newRenderer
         } catch (t: Throwable) {
-            runCatching { newCore?.close() }
-            runCatching { descriptor?.close() }
-            Log.w(TAG, "PDFium could not open $path", t)
+            try {
+                newRenderer?.close()
+            } catch (_: Throwable) {
+            }
+            try {
+                descriptor?.close()
+            } catch (_: Throwable) {
+            }
+            Log.w(TAG, "PdfRenderer could not open $path", t)
             failedPaths += path
             null
         }
     }
 
     @Synchronized
-    fun pageCount(path: String): Int = open(path)?.totalPages ?: 0
+    fun pageCount(path: String): Int = try {
+        open(path)?.pageCount ?: 0
+    } catch (t: Throwable) {
+        Log.w(TAG, "PdfRenderer pageCount failed for $path", t)
+        0
+    }
 
-    /** Returns the page's natural size in PDF points (1/72 inch), opening the page if needed. */
+    /** Returns the page's natural size in PDF points (1/72 inch). */
     @Synchronized
     fun pageSizePoints(path: String, pageIndex: Int): Pair<Int, Int>? {
-        val doc = open(path) ?: return null
-        val activeCore = core ?: return null
-        if (pageIndex !in 0 until doc.totalPages) return null
+        val active = open(path) ?: return null
+        var page: PdfRenderer.Page? = null
         return try {
-            if (!doc.hasPage(pageIndex)) doc.openPage(pageIndex)
-            val widthPts = activeCore.getPageWidthPoint(pageIndex)
-            val heightPts = activeCore.getPageHeightPoint(pageIndex)
+            if (pageIndex !in 0 until active.pageCount) return null
+            page = active.openPage(pageIndex)
+            val widthPts = page.width
+            val heightPts = page.height
             if (widthPts > 0 && heightPts > 0) widthPts to heightPts else null
         } catch (t: Throwable) {
-            Log.w(TAG, "PDFium pageSizePoints failed for page $pageIndex", t)
+            Log.w(TAG, "PdfRenderer pageSizePoints failed for page $pageIndex", t)
             null
+        } finally {
+            try {
+                page?.close()
+            } catch (_: Throwable) {
+            }
         }
     }
 
-    /** Page width / height aspect ratio from native PDFium. */
+    /** Page width / height aspect ratio from PdfRenderer. */
     @Synchronized
     fun pageAspect(path: String, pageIndex: Int): Float? {
         val (w, h) = pageSizePoints(path, pageIndex) ?: return null
         return if (w > 0 && h > 0) w.toFloat() / h.toFloat() else null
     }
 
-    /** Embedded title and author from native PDFium without loading the PDF into JVM heap. */
+    /** Deferred to pure-JVM PdfKiteRuntime so startup avoids AhmerPdfium teardown. */
     @Synchronized
-    fun metadata(path: String): DocumentMetadata? {
-        val doc = open(path) ?: return null
-        return try {
-            val meta = runCatching { doc.metaData }.getOrNull() ?: return null
-            val title = meta.title?.trim()?.takeIf { it.isNotBlank() }
-            val author = meta.author?.trim()?.takeIf { it.isNotBlank() }
-            if (title == null && author == null) null else DocumentMetadata(title = title, author = author)
-        } catch (t: Throwable) {
-            Log.w(TAG, "PDFium metadata read failed for $path", t)
-            null
-        }
-    }
+    fun metadata(path: String): DocumentMetadata? = null
 
     /**
      * Renders [pageIndex] into an RGB_565 bitmap capped at 4M px (~8 MB) while
@@ -110,18 +103,35 @@ object PdfiumRuntime {
      */
     @Synchronized
     fun renderBitmap(path: String, pageIndex: Int, width: Int, height: Int): Bitmap? {
-        val doc = open(path) ?: return null
-        val activeCore = core ?: return null
+        val active = open(path) ?: return null
         val (w, h) = clampRenderDimensions(width, height)
+        var page: PdfRenderer.Page? = null
+        var argb: Bitmap? = null
         return try {
-            if (pageIndex !in 0 until doc.totalPages) return null
-            if (!doc.hasPage(pageIndex)) doc.openPage(pageIndex)
-            val bitmap = Bitmap.createBitmap(w, h, Bitmap.Config.RGB_565)
-            activeCore.renderPageBitmap(pageIndex, bitmap, 0, 0, w, h, false)
-            bitmap
+            if (pageIndex !in 0 until active.pageCount) return null
+            val buffer = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+            argb = buffer
+            buffer.eraseColor(Color.WHITE)
+            page = active.openPage(pageIndex)
+            page.render(buffer, null, null, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)
+            val rgb565 = buffer.copy(Bitmap.Config.RGB_565, false)
+            if (rgb565 != null) {
+                buffer.recycle()
+                argb = null
+                rgb565
+            } else {
+                argb = null
+                buffer
+            }
         } catch (t: Throwable) {
-            Log.w(TAG, "PDFium render failed for page $pageIndex (${w}x$h)", t)
+            argb?.recycle()
+            Log.w(TAG, "PdfRenderer render failed for page $pageIndex (${w}x$h)", t)
             null
+        } finally {
+            try {
+                page?.close()
+            } catch (_: Throwable) {
+            }
         }
     }
 
@@ -159,13 +169,16 @@ object PdfiumRuntime {
     @Synchronized
     private fun closeLocked() {
         try {
-            core?.close()
+            renderer?.close()
         } catch (t: Throwable) {
-            Log.w(TAG, "Failed to close PDFium document", t)
+            Log.w(TAG, "Failed to close PdfRenderer", t)
         }
-        runCatching { openDescriptor?.close() }
-        core = null
-        document = null
+        try {
+            openDescriptor?.close()
+        } catch (t: Throwable) {
+            Log.w(TAG, "Failed to close PDF descriptor", t)
+        }
+        renderer = null
         openDescriptor = null
         openPath = null
     }
