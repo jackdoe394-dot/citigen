@@ -259,6 +259,7 @@ class RadioViewModel(application: Application) : AndroidViewModel(application) {
                 },
                 onFailure = { err ->
                     if (err is CancellationException) throw err
+                    android.util.Log.w("RadioViewModel", "SomaFM fetch failed", err)
                     _uiState.update {
                         it.copy(
                             isSearching = false,

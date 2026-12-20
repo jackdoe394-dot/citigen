@@ -149,17 +149,35 @@ object NetworkBypass {
     private class TlsFragmentSSLSocketFactory(
         private val delegate: SSLSocketFactory,
     ) : SSLSocketFactory() {
+        private val fragmentDomains = listOf(
+            "archive.org",
+            "openlibrary.org",
+        )
+
+        private fun shouldFragment(host: String?): Boolean {
+            val h = host?.trim()?.lowercase(java.util.Locale.ROOT)?.trimEnd('.') ?: return false
+            return fragmentDomains.any { d -> h == d || h.endsWith(".$d") }
+        }
+
         override fun getDefaultCipherSuites(): Array<String> = delegate.defaultCipherSuites
         override fun getSupportedCipherSuites(): Array<String> = delegate.supportedCipherSuites
 
         override fun createSocket(s: Socket, host: String, port: Int, autoClose: Boolean): Socket {
-            runCatching { s.tcpNoDelay = true }
-            return delegate.createSocket(TlsFragmentSocket(s), host, port, autoClose)
+            return if (shouldFragment(host)) {
+                runCatching { s.tcpNoDelay = true }
+                delegate.createSocket(TlsFragmentSocket(s), host, port, autoClose)
+            } else {
+                delegate.createSocket(s, host, port, autoClose)
+            }
         }
 
         override fun createSocket(host: String, port: Int): Socket {
-            val raw = Socket(host, port).apply { runCatching { tcpNoDelay = true } }
-            return delegate.createSocket(TlsFragmentSocket(raw), host, port, true)
+            return if (shouldFragment(host)) {
+                val raw = Socket(host, port).apply { runCatching { tcpNoDelay = true } }
+                delegate.createSocket(TlsFragmentSocket(raw), host, port, true)
+            } else {
+                delegate.createSocket(host, port)
+            }
         }
 
         override fun createSocket(
@@ -168,13 +186,22 @@ object NetworkBypass {
             localHost: InetAddress,
             localPort: Int,
         ): Socket {
-            val raw = Socket(host, port, localHost, localPort).apply { runCatching { tcpNoDelay = true } }
-            return delegate.createSocket(TlsFragmentSocket(raw), host, port, true)
+            return if (shouldFragment(host)) {
+                val raw = Socket(host, port, localHost, localPort).apply { runCatching { tcpNoDelay = true } }
+                delegate.createSocket(TlsFragmentSocket(raw), host, port, true)
+            } else {
+                delegate.createSocket(host, port, localHost, localPort)
+            }
         }
 
         override fun createSocket(host: InetAddress, port: Int): Socket {
-            val raw = Socket(host, port).apply { runCatching { tcpNoDelay = true } }
-            return delegate.createSocket(TlsFragmentSocket(raw), host.hostName, port, true)
+            val hostName = host.hostName
+            return if (shouldFragment(hostName)) {
+                val raw = Socket(host, port).apply { runCatching { tcpNoDelay = true } }
+                delegate.createSocket(TlsFragmentSocket(raw), hostName, port, true)
+            } else {
+                delegate.createSocket(host, port)
+            }
         }
 
         override fun createSocket(
@@ -183,8 +210,13 @@ object NetworkBypass {
             localAddress: InetAddress,
             localPort: Int,
         ): Socket {
-            val raw = Socket(address, port, localAddress, localPort).apply { runCatching { tcpNoDelay = true } }
-            return delegate.createSocket(TlsFragmentSocket(raw), address.hostName, port, true)
+            val hostName = address.hostName
+            return if (shouldFragment(hostName)) {
+                val raw = Socket(address, port, localAddress, localPort).apply { runCatching { tcpNoDelay = true } }
+                delegate.createSocket(TlsFragmentSocket(raw), hostName, port, true)
+            } else {
+                delegate.createSocket(address, port, localAddress, localPort)
+            }
         }
     }
 }
