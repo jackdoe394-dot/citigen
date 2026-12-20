@@ -8,6 +8,8 @@ import android.os.Build
 import android.util.LruCache
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -34,8 +36,12 @@ class ArtImageCache(private val context: Context) {
     fun cachedBitmap(artId: String): Bitmap? =
         memoryCache.get(cacheKey(artId, BUCKET_BACKDROP))?.takeUnless { it.isRecycled }
 
-    fun cachedBitmap(artId: String, reqWidth: Int, reqHeight: Int): Bitmap? =
-        memoryCache.get(cacheKey(artId, bucketFor(reqWidth, reqHeight)))?.takeUnless { it.isRecycled }
+    fun cachedBitmap(artId: String, reqWidth: Int, reqHeight: Int): Bitmap? {
+        val m = context.resources.displayMetrics
+        val w = reqWidth.coerceIn(1, minOf(m.widthPixels.coerceAtLeast(1), MAX_BACKDROP_WIDTH))
+        val h = reqHeight.coerceIn(1, minOf(m.heightPixels.coerceAtLeast(1), MAX_BACKDROP_HEIGHT))
+        return memoryCache.get(cacheKey(artId, bucketFor(w, h)))?.takeUnless { it.isRecycled }
+    }
 
     fun cachedScrimAlpha(artId: String): Float? = scrimAlphaCache[artId]
 
@@ -48,6 +54,10 @@ class ArtImageCache(private val context: Context) {
         memoryCache.remove(cacheKey(artId, BUCKET_PREVIEW))
         memoryCache.remove(cacheKey(artId, BUCKET_BACKDROP))
         scrimAlphaCache.remove(artId)
+    }
+
+    suspend fun deleteCachedFile(artId: String) = withContext(Dispatchers.IO) {
+        lockFor(artId).withLock { runCatching { fileFor(artId).delete() }; evict(artId) }
     }
 
     fun fileFor(artId: String): File {
@@ -111,7 +121,7 @@ class ArtImageCache(private val context: Context) {
     private fun resolveLocalFile(imageUrl: String): File? {
         val trimmed = imageUrl.trim()
         return when {
-            trimmed.startsWith("file://", ignoreCase = true) -> File(trimmed.removePrefix("file://"))
+            trimmed.startsWith("file://", ignoreCase = true) -> android.net.Uri.parse(trimmed).path?.let(::File)
             trimmed.startsWith("/") -> File(trimmed)
             else -> null
         }
@@ -142,7 +152,7 @@ class ArtImageCache(private val context: Context) {
         if (!file.isFile || file.length() <= 16L || file.length() > MAX_IMAGE_BYTES) return false
         val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
         BitmapFactory.decodeFile(file.absolutePath, bounds)
-        return bounds.outWidth in 1..12_000 && bounds.outHeight in 1..12_000
+        return bounds.outWidth in 1..12_000 && bounds.outHeight in 1..12_000 && bounds.outWidth.toLong() * bounds.outHeight <= MAX_RAW_PIXELS
     }
 
     private suspend fun streamDownloadWithRetry(
@@ -160,7 +170,7 @@ class ArtImageCache(private val context: Context) {
                     instanceFollowRedirects = true
                     connectTimeout = 15_000
                     readTimeout = 30_000
-                    setRequestProperty("Accept", "image/webp,image/jpeg,image/png,image/*;q=0.8")
+                    setRequestProperty("Accept", "image/jpeg,image/png,image/webp")
                     setRequestProperty(
                         "User-Agent",
                         "Mozilla/5.0 (Linux; Android 14; CITIGEN) AppleWebKit/537.36 " +
@@ -178,15 +188,17 @@ class ArtImageCache(private val context: Context) {
                     ?.toLongOrNull()
                     ?.times(1_000L)
 
-                if (code in 200..299 && !contentType.startsWith("text/")) {
-                    val contentLength = connection.contentLengthLong
-                    if (contentLength > MAX_IMAGE_BYTES) return false
+                val okType = contentType.isBlank() || contentType.startsWith("image/") ||
+                    contentType.startsWith("application/octet-stream")
+                if (code in 200..299 && okType) {
+                    if (connection.contentLengthLong > MAX_IMAGE_BYTES) { destFile.delete(); return false }
 
                     var total = 0L
                     val buffer = ByteArray(16 * 1024)
                     connection.inputStream.use { input ->
                         FileOutputStream(destFile).use { output ->
                             while (true) {
+                                currentCoroutineContext().ensureActive()
                                 val read = input.read(buffer)
                                 if (read < 0) break
                                 total += read
@@ -204,6 +216,7 @@ class ArtImageCache(private val context: Context) {
                     connection.errorStream?.close()
                 }
 
+                if (code in 400..499 && code != 408 && code != 429) return false
                 if (!isLastAttempt) {
                     val waitMs = when {
                         code == 429 -> (retryAfterMs ?: (2_000L * (attempt + 1))).coerceIn(1_000L, 15_000L)
@@ -245,12 +258,14 @@ class ArtImageCache(private val context: Context) {
             val file = fileFor(artId)
             if (!file.exists() || file.length() <= 16L || file.length() > MAX_IMAGE_BYTES) {
                 runCatching { file.delete() }
+                evict(artId)
                 return@withLock null
             }
 
             val decoded = decodeFileSafely(file, safeWidth, safeHeight)
             if (decoded == null) {
                 runCatching { file.delete() }
+                evict(artId)
                 return@withLock null
             }
 
@@ -264,7 +279,7 @@ class ArtImageCache(private val context: Context) {
         withContext(Dispatchers.IO) {
             lockFor(artId).withLock {
                 val file = fileFor(artId)
-                if (!file.exists() || file.length() <= 16L) return@withLock null
+                if (!file.exists() || file.length() <= 16L || file.length() > MAX_IMAGE_BYTES) return@withLock null
                 val target = size.coerceIn(16, 256)
                 decodeFileSafely(file, target, target)
             }
@@ -275,36 +290,34 @@ class ArtImageCache(private val context: Context) {
         BitmapFactory.decodeFile(file.absolutePath, bounds)
         val rawW = bounds.outWidth
         val rawH = bounds.outHeight
-        if (rawW !in 1..12_000 || rawH !in 1..12_000) return null
-
+        if (rawW !in 1..12_000 || rawH !in 1..12_000 || rawW.toLong() * rawH > MAX_RAW_PIXELS) return null
         val sample = calculateInSampleSize(rawW, rawH, reqWidth, reqHeight)
-        val targetW = (rawW / sample).coerceAtLeast(1)
-        val targetH = (rawH / sample).coerceAtLeast(1)
-
+        val tW = (rawW / sample).coerceAtLeast(1)
+        val tH = (rawH / sample).coerceAtLeast(1)
+        val isJpeg = bounds.outMimeType.equals("image/jpeg", ignoreCase = true)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
-            val imageDecoderResult = runCatching {
-                val source = ImageDecoder.createSource(file)
-                ImageDecoder.decodeBitmap(source) { decoder, _, _ ->
-                    decoder.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
-                    decoder.isMutableRequired = false
-                    decoder.setTargetSize(targetW, targetH)
+            runCatching {
+                ImageDecoder.decodeBitmap(ImageDecoder.createSource(file)) { d, _, _ ->
+                    d.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
+                    d.memorySizePolicy = ImageDecoder.MEMORY_POLICY_LOW_RAM
+                    d.isMutableRequired = false
+                    d.setTargetColorSpace(android.graphics.ColorSpace.get(android.graphics.ColorSpace.Named.SRGB))
+                    d.setTargetSize(tW, tH)
                 }
-            }.getOrNull()
-            if (imageDecoderResult != null) return imageDecoderResult
+            }.getOrNull()?.let { return it }
         }
-
         return runCatching {
-            val options = BitmapFactory.Options().apply {
+            val opts = BitmapFactory.Options().apply {
                 inSampleSize = sample
-                inPreferredConfig = Bitmap.Config.ARGB_8888
+                inPreferredConfig = if (isJpeg) Bitmap.Config.RGB_565 else Bitmap.Config.ARGB_8888
                 inMutable = false
             }
-            BitmapFactory.decodeFile(file.absolutePath, options)
+            BitmapFactory.decodeFile(file.absolutePath, opts)
         }.getOrNull()
     }
 
     private fun computeScrimAlpha(bitmap: Bitmap): Float {
-        if (bitmap.isRecycled || bitmap.width == 0 || bitmap.height == 0) return 0.60f
+        if (bitmap.isRecycled || bitmap.width == 0 || bitmap.height == 0 || bitmap.config == Bitmap.Config.HARDWARE) return 0.60f
         return runCatching {
             val thumb = Bitmap.createScaledBitmap(bitmap, 16, 16, true)
             var luminanceSum = 0.0
@@ -326,9 +339,13 @@ class ArtImageCache(private val context: Context) {
 
     suspend fun pruneExcept(keepIds: Set<String>) = withContext(Dispatchers.IO) {
         val allowed = keepIds.map { fileFor(it).name }.toSet()
+        val stems = keepIds.map(::safeFileStem).toSet()
+        scrimAlphaCache.keys.removeIf { safeFileStem(it) !in stems }
         cacheDir.listFiles()?.forEach { file ->
             if (file.name !in allowed && !file.name.endsWith(".tmp")) {
-                file.delete()
+                FILE_LOCKS.computeIfAbsent(file.name.removeSuffix(".img")) { Mutex() }.withLock {
+                    if (file.name !in allowed) runCatching { file.delete() }
+                }
             }
         }
     }
@@ -368,6 +385,7 @@ class ArtImageCache(private val context: Context) {
     private companion object {
         const val MEMORY_CACHE_BYTES = 16 * 1024 * 1024
         const val MAX_IMAGE_BYTES = 25L * 1024L * 1024L
+        const val MAX_RAW_PIXELS = 50_000_000L
         const val MAX_BACKDROP_WIDTH = 1080
         const val MAX_BACKDROP_HEIGHT = 1600
         const val MAX_DECODE_PIXELS = 1_500_000L

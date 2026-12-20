@@ -26,8 +26,9 @@ suspend fun syncArkivismCollection(
     resetRotation: Boolean = false,
 ): Result<List<ArtPiece>> = withContext(Dispatchers.IO) {
     val limit = maxResults.coerceIn(1, ArtWallpaperStore.MAX_ROTATION_COUNT)
-    val store = ArtWallpaperStore(context)
-    val cache = ArtImageCache(context)
+    val app = context.applicationContext as? com.citigen.reader.CitigenApp
+    val store = app?.artWallpaperStore ?: ArtWallpaperStore(context.applicationContext)
+    val cache = app?.artImageCache ?: ArtImageCache(context.applicationContext)
 
     store.purgeLegacyMuseumArtworks()
 
@@ -46,7 +47,7 @@ suspend fun syncArkivismCollection(
         if (!cached.exists() || cached.length() == 0L) {
             val localFile = File(imported.localFilePath)
             if (localFile.isFile && localFile.length() > 0L) {
-                runCatching { localFile.copyTo(cached, overwrite = true) }
+                cache.getOrDownload(piece.id, android.net.Uri.fromFile(localFile).toString())
             }
         }
         piece

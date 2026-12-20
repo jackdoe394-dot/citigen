@@ -57,11 +57,11 @@ class LibraryRepository(
 
             val input = context.contentResolver.openInputStream(sourceUri)
                 ?: error("Cannot open the selected file")
-            input.use { stream ->
-                FileOutputStream(target).use { output -> stream.copyTo(output) }
-            }
-
-            val document = parsers.get(format).parse(target, displayName)
+            val document = try {
+                input.use { s -> FileOutputStream(target).use { s.copyTo(it) } }
+                check(target.length() > 0L) { "Selected file is empty" }
+                parsers.get(format).parse(target, displayName)
+            } catch (t: Throwable) { target.delete(); throw t }
             val book = Book(
                 title = document.title.ifBlank { displayName.substringBeforeLast('.') },
                 author = document.author,
@@ -71,10 +71,10 @@ class LibraryRepository(
                 pageCount = document.pageCount,
                 chapterCount = document.chapterCount,
             )
-            dao.upsert(book)
+            try { dao.upsert(book) } catch (t: Throwable) { target.delete(); throw t }
             coverFetcher.enqueueForBook(book)
             book
-        }
+        }.onFailure { if (it is kotlinx.coroutines.CancellationException) throw it }
     }
 
     /** Imports supported documents from a SAF folder as a permission fallback. */
@@ -102,22 +102,19 @@ class LibraryRepository(
                 }
             }
             FolderScanResult(candidates.size, imported, duplicates, failed)
-        }
+        }.onFailure { if (it is kotlinx.coroutines.CancellationException) throw it }
     }
 
-    private fun collectSupportedFiles(
-        directory: DocumentFile,
-        output: MutableList<Uri>,
-    ) {
-        for (file in directory.listFiles()) {
-            if (file.isDirectory) {
-                collectSupportedFiles(file, output)
-            } else if (file.isFile) {
-                val name = file.name.orEmpty()
-                if (BookFormat.fromFileName(name) != BookFormat.UNKNOWN) {
-                    output.add(file.uri)
-                }
-            }
+    private fun collectSupportedFiles(directory: DocumentFile, output: MutableList<Uri>, depth: Int = 0) {
+        if (depth > 12) return
+        for (file in runCatching { directory.listFiles() }.getOrNull() ?: return) {
+            val name = runCatching { file.name }.getOrNull().orEmpty()
+            if (name.startsWith(".")) continue
+            if (runCatching { file.isDirectory }.getOrDefault(false)) {
+                if (name.lowercase() !in setOf("android", "data", "obb", "cache", "tmp", "temp"))
+                    collectSupportedFiles(file, output, depth + 1)
+            } else if (runCatching { file.isFile }.getOrDefault(false) &&
+                BookFormat.fromFileName(name) != BookFormat.UNKNOWN) output.add(file.uri)
         }
     }
 
@@ -395,33 +392,29 @@ class LibraryRepository(
     }
 
     private fun displayName(uri: Uri): String {
-        context.contentResolver.query(
-            uri,
-            arrayOf(OpenableColumns.DISPLAY_NAME),
-            null,
-            null,
-            null,
-        )?.use { cursor ->
-            val index = cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME)
-            if (index >= 0 && cursor.moveToFirst()) {
-                val name = cursor.getString(index)
-                if (!name.isNullOrBlank()) return name
+        val name = runCatching {
+            context.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { c ->
+                val i = c.getColumnIndex(OpenableColumns.DISPLAY_NAME)
+                if (i >= 0 && c.moveToFirst()) c.getString(i)?.takeIf { it.isNotBlank() } else null
             }
-        }
+        }.getOrNull()
+        if (name != null) return name
         return uri.lastPathSegment?.substringAfterLast('/')?.takeIf { it.isNotBlank() }
             ?: "document"
     }
 
     private fun uniqueFile(displayName: String): File {
-        val safe = displayName.replace(Regex("""[\\/:*?"<>|]"""), "_").ifBlank { "import" }
-        val extension = safe.substringAfterLast('.', "")
-        val base = if (extension.isBlank()) safe else safe.substringBeforeLast('.')
-        var candidate = File(importDirectory, safe)
-        var counter = 1
-        while (candidate.exists()) {
-            val suffix = if (extension.isBlank()) "" else ".$extension"
-            candidate = File(importDirectory, "${base}_${counter++}$suffix")
-        }
-        return candidate
+        val safe = displayName.replace(Regex("""[\\/:*?"<>|\u0000-\u001F]"""), "_").trim().ifBlank { "import" }
+        val rawExt = safe.substringAfterLast('.', "")
+        val ext = if (rawExt.length in 1..16 && rawExt.none { it.isWhitespace() }) ".$rawExt" else ""
+        val rawBase = if (ext.isEmpty()) safe else safe.substringBeforeLast('.')
+        var bytes = 0
+        val base = rawBase.takeWhile { c ->
+            bytes += c.toString().toByteArray(Charsets.UTF_8).size; bytes <= 120
+        }.ifBlank { "import" }
+        var f = File(importDirectory, "$base$ext")
+        var n = 1
+        while (f.exists()) f = File(importDirectory, "${base}_${n++}$ext")
+        return f
     }
 }

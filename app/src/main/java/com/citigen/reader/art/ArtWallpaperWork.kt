@@ -26,8 +26,9 @@ class DailyArtWallpaperWorker(
     appContext: Context,
     params: WorkerParameters,
 ) : CoroutineWorker(appContext, params) {
-    private val store = ArtWallpaperStore(appContext)
-    private val cache = ArtImageCache(appContext)
+    private val app = appContext.applicationContext as? com.citigen.reader.CitigenApp
+    private val store = app?.artWallpaperStore ?: ArtWallpaperStore(appContext.applicationContext)
+    private val cache = app?.artImageCache ?: ArtImageCache(appContext.applicationContext)
 
     override suspend fun doWork(): Result = withContext(Dispatchers.IO) {
         try {
@@ -49,7 +50,7 @@ class DailyArtWallpaperWorker(
             val file = cache.getOrDownload(art.id, art.imageUrl)
                 ?: return@withContext retryOrFail()
             if (cache.decodeThumbnail(art.id, 128) == null) {
-                file.delete()
+                cache.deleteCachedFile(art.id)
                 return@withContext retryOrFail()
             }
 
@@ -83,8 +84,9 @@ class PrefetchNextArtWorker(
     appContext: Context,
     params: WorkerParameters,
 ) : CoroutineWorker(appContext, params) {
-    private val store = ArtWallpaperStore(appContext)
-    private val cache = ArtImageCache(appContext)
+    private val app = appContext.applicationContext as? com.citigen.reader.CitigenApp
+    private val store = app?.artWallpaperStore ?: ArtWallpaperStore(appContext.applicationContext)
+    private val cache = app?.artImageCache ?: ArtImageCache(appContext.applicationContext)
 
     override suspend fun doWork(): Result = withContext(Dispatchers.IO) {
         try {

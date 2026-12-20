@@ -104,6 +104,10 @@ object ArkivismImporter {
             httpClient.newCall(request).execute().use { response ->
                 require(response.isSuccessful) { "Server returned HTTP ${response.code}" }
                 val body = response.body ?: error("Empty image response")
+                val ct = body.contentType()?.let { "${it.type}/${it.subtype}".lowercase() }.orEmpty()
+                require(ct.isBlank() || ct.startsWith("image/") || ct.startsWith("application/octet-stream")) {
+                    "URL did not return an image ($ct)."
+                }
                 val length = body.contentLength()
                 require(length <= MAX_IMAGE_BYTES) { "Image exceeds 25 MB limit." }
 
@@ -126,15 +130,12 @@ object ArkivismImporter {
             // Decoding bounds directly from disk avoids allocating a 25 MB ByteArray in heap.
             val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
             BitmapFactory.decodeFile(tempFile.absolutePath, bounds)
-            require(bounds.outWidth > 32 && bounds.outHeight > 32) {
-                "The selected link did not contain a valid artwork image."
-            }
-
-            val ext = when (bounds.outMimeType?.lowercase()) {
-                "image/png" -> "png"
-                "image/webp" -> "webp"
-                else -> "jpg"
-            }
+            val mime = bounds.outMimeType?.lowercase().orEmpty()
+            val ok = bounds.outWidth in 33..12_000 && bounds.outHeight in 33..12_000 &&
+                bounds.outWidth.toLong() * bounds.outHeight <= 50_000_000L &&
+                mime in setOf("image/jpeg", "image/jpg", "image/png", "image/webp")
+            if (!ok) { tempFile.delete(); error("Invalid JPEG, PNG, or WebP artwork image.") }
+            val ext = when (mime) { "image/png" -> "png"; "image/webp" -> "webp"; else -> "jpg" }
 
             val outFile = File(dir, "$id.$ext")
             if (!tempFile.renameTo(outFile)) {

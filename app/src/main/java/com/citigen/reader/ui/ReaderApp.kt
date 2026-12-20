@@ -271,14 +271,12 @@ fun ReaderApp(
                 Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION,
                 Uri.parse("package:${context.packageName}"),
             )
-            runCatching { manageStorage.launch(intent) }.onFailure {
-                manageStorage.launch(
-                    Intent(
-                        Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
-                        Uri.parse("package:${context.packageName}"),
-                    ),
-                )
-            }
+            val ok = listOf(
+                intent,
+                Intent(Settings.ACTION_MANAGE_ALL_FILES_ACCESS_PERMISSION),
+                Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:${context.packageName}")),
+            ).any { runCatching { manageStorage.launch(it) }.isSuccess }
+            if (!ok) { waitingForStoragePermission = false; showStoragePermissionDialog = true }
         } else {
             requestReadStorage.launch(Manifest.permission.READ_EXTERNAL_STORAGE)
         }
