@@ -468,30 +468,20 @@ class NewspaperRepository(context: Context) {
                 .map { it.trim() }
                 .filter { it.length >= 12 }
                 .joinToString("\n\n")
-            val html = try {
-                httpGet(article.articleUrl, articleByteLimit())
-            } catch (cancellation: CancellationException) {
-                throw cancellation
-            } catch (_: Exception) {
-                null
-            }
-            val extracted = if (html.isNullOrBlank()) {
-                null
-            } else {
-                enrichArticleMetadata(article.articleUrl, NewsMetadataExtractor.parse(html))
-                NewsReadabilityExtractor.extract(
-                    html = html,
-                    baseUri = article.articleUrl,
+            val extracted = try {
+                NewsReadabilityExtractor.fetchAndExtract(
+                    url = article.articleUrl,
                     preferredSelectors = articleContentSelector(),
                     maxChars = MAX_ARTICLE_TEXT_CHARS,
+                    maxBytes = maxOf(articleByteLimit(), 4 * 1024 * 1024),
+                    onHtmlFetched = { enrichArticleMetadata(article.articleUrl, NewsMetadataExtractor.parse(it)) },
                 )
-            }
-            val text = extracted?.text?.takeIf { it.isNotBlank() } ?: fallback
+            } catch (c: CancellationException) { throw c } catch (_: Exception) { null }
+            val ext = extracted?.text?.trim().orEmpty()
+            val useFb = ext.isBlank() || (extracted?.isFallback == true && fallback.length > ext.length + 120)
+            val text = if (useFb) fallback else ext
             if (text.isBlank()) throw IllegalStateException("No readable article text was found")
-            val result = NewsReadabilityExtractor.Extraction(
-                text = text,
-                isFallback = extracted == null || extracted.text.isBlank() || extracted.isFallback,
-            )
+            val result = NewsReadabilityExtractor.Extraction(text, useFb || extracted?.isFallback == true)
             if (articleTextCache.size >= 12) articleTextCache.clear()
             articleTextCache[article.articleUrl] = result
             result
