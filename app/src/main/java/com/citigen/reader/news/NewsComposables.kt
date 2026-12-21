@@ -1612,6 +1612,7 @@ fun NewspaperArticleReaderScreen(
         translationError = null
         translationAttempts = null
         val articleUrl = state.article?.articleUrl.orEmpty()
+        var jsOffWebMode by remember(articleUrl) { mutableStateOf(false) }
         val cacheKey = NewsTranslationCache.key(articleUrl, source, target, state.text)
         val cached = NewsTranslationCache.get(cacheKey)
         if (cached != null) {
@@ -1738,6 +1739,7 @@ fun NewspaperArticleReaderScreen(
                         translationVisible = true
                         triggerTranslation()
                     }) { Text("Translate") }
+                    if (articleUrl.isNotBlank()) { TextButton(onClick = { jsOffWebMode = !jsOffWebMode }) { Text(if (jsOffWebMode) "Reader" else "JS-Off") } }
                     TextButton(onClick = onOpenBrowser) { Text("Browser") }
                 },
             )
@@ -1762,11 +1764,11 @@ fun NewspaperArticleReaderScreen(
                         Column(modifier = Modifier.padding(16.dp)) {
                             Text(text = error, style = MaterialTheme.typography.bodyMedium)
                             Spacer(modifier = Modifier.height(8.dp))
-                            TextButton(onClick = onOpenBrowser) { Text("Open in browser") }
+                            NewsFallbackBanner(articleUrl, { jsOffWebMode = true }, onOpenBrowser)
                         }
                     }
                 }
-                article?.let { current ->
+                if (!jsOffWebMode) article?.let { current ->
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -1786,15 +1788,12 @@ fun NewspaperArticleReaderScreen(
                         contentDescription = current.title,
                     )
                 }
-                if (state.isFallbackSummary) {
-                    Text(
-                        text = "Reader extraction was incomplete, so this is the feed summary. Use Browser for the original page.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
-                    )
+                if (state.isFallbackSummary && !jsOffWebMode) {
+                    NewsFallbackBanner(articleUrl, { jsOffWebMode = true }, onOpenBrowser)
                 }
-                if (state.text.isNotBlank()) {
+                if (jsOffWebMode && articleUrl.isNotBlank()) {
+                    NewsJsOffWebView(url = articleUrl, modifier = Modifier.fillMaxSize())
+                } else                 if (state.text.isNotBlank()) {
                     com.citigen.reader.ui.components.HtmlReaderView(
                         html = TextUtils.htmlEncode(state.text).replace("\n", "<br>"),
                         readerSettings = settings.copy(theme = articleTheme),
