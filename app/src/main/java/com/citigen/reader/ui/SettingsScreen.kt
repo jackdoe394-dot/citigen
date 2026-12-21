@@ -431,6 +431,9 @@ fun SettingsScreen(
             }
 
             if (activeSubWindow == SettingsSubWindow.GENERAL_BACKUP_DIAGNOSTICS) {
+                SettingSection("App updates") {
+                    com.citigen.reader.AppUpdateSettingsContent()
+                }
                 SettingSection("Backup & restore") {
                     Text(
                         "Save your library, notes, settings and documents to a local ZIP file.",

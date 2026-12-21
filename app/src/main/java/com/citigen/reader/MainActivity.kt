@@ -54,6 +54,7 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
 
         val app = application as CitigenApp
+        AppAutoUpdater.checkOnLaunch(this)
 
         window.setBackgroundDrawable(ColorDrawable(android.graphics.Color.BLACK))
         enableEdgeToEdge(

@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   build:
@@ -45,6 +45,9 @@ jobs:
 
       - name: Build shrunk release APK
         id: build_apk
+        env:
+          UPDATER_URL: ${{ secrets.UPDATER_URL }}
+          UPDATER_KEY: ${{ secrets.UPDATER_KEY }}
         run: |
           chmod +x ./gradlew
           ./gradlew assembleRelease --no-daemon --max-workers=2 -Dorg.gradle.jvmargs="-Xmx4096m -XX:MaxMetaspaceSize=512m -Dfile.encoding=UTF-8"
@@ -74,7 +77,21 @@ jobs:
         run: |
           APK_IN="dist/citigen-arm64-release-unsigned.apk"
           test -f "$APK_IN" || { echo "No unsigned release APK found"; exit 1; }
-          printf '%s' "$SIGNING_KEY_BASE64" | tr -d '[:space:]' | base64 --decode > "$RUNNER_TEMP/release.jks"
+          test -n "$SIGNING_KEY_BASE64" || { echo "ERROR: Secret SIGNING_KEY_BASE64 is missing or empty"; exit 1; }
+          test -n "$KEY_ALIAS" || { echo "ERROR: Secret KEY_ALIAS is missing or empty"; exit 1; }
+          test -n "$KEYSTORE_PASSWORD" || { echo "ERROR: Secret KEYSTORE_PASSWORD is missing or empty"; exit 1; }
+          test -n "$KEY_PASSWORD" || { echo "ERROR: Secret KEY_PASSWORD is missing or empty"; exit 1; }
+          printf '%s' "$SIGNING_KEY_BASE64" | tr -d '[:space:]"' | tr -d "'" | base64 --decode > "$RUNNER_TEMP/release.jks"
+          HDR=$(od -An -tx1 -N4 "$RUNNER_TEMP/release.jks" | tr -d ' \n')
+          case "$HDR" in feedfeed|3080*|3081*|3082*|3083*) ;; *)
+            tr -d '[:space:]"' < "$RUNNER_TEMP/release.jks" | tr -d "'" | base64 --decode > "$RUNNER_TEMP/release2.jks" 2>/dev/null || true
+            HDR2=$(od -An -tx1 -N4 "$RUNNER_TEMP/release2.jks" 2>/dev/null | tr -d ' \n')
+            case "$HDR2" in feedfeed|3080*|3081*|3082*|3083*) mv "$RUNNER_TEMP/release2.jks" "$RUNNER_TEMP/release.jks"; HDR="$HDR2" ;; esac
+            rm -f "$RUNNER_TEMP/release2.jks" ;;
+          esac
+          case "$HDR" in feedfeed|3080*|3081*|3082*|3083*) echo "Keystore OK (header=$HDR)" ;;
+            *) echo "ERROR: SIGNING_KEY_BASE64 is not a valid JKS/PKCS12 file (header=$HDR)"; exit 1 ;;
+          esac
           BT=$(find "$ANDROID_HOME/build-tools" -maxdepth 1 -mindepth 1 | sort -V | tail -n 1)
           "$BT/apksigner" sign \
             --ks "$RUNNER_TEMP/release.jks" \
@@ -103,3 +120,21 @@ jobs:
         with:
           path: dist/citigen-arm64-release-unsigned.apk
           archive: false
+
+      - name: Publish GitHub Release for Auto-Updater
+        if: steps.sign_apk.outcome == 'success'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          VER_CODE=$((GITHUB_RUN_NUMBER + 10))
+          VER_NAME="0.1.${VER_CODE}"
+          SHA256=$(sha256sum dist/citigen-arm64-release-signed.apk | awk '{print $1}')
+          NOTES=$(printf '{"versionCode":%s,"versionName":"%s","sha256":"%s"}' "$VER_CODE" "$VER_NAME" "$SHA256")
+ 
+          TAG="v${VER_CODE}"
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" dist/citigen-arm64-release-signed.apk --clobber
+            gh release edit "$TAG" --title "Citigen ${VER_NAME}" --notes "$NOTES" --latest
+          else
+            gh release create "$TAG" dist/citigen-arm64-release-signed.apk --title "Citigen ${VER_NAME}" --notes "$NOTES" --latest
+          fi

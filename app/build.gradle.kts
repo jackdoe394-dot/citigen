@@ -16,8 +16,12 @@ android {
         applicationId = "com.citigen.reader"
         minSdk = 26
         targetSdk = 36
-        versionCode = 1
-        versionName = "0.1.0"
+        val ciRun = System.getenv("GITHUB_RUN_NUMBER")?.toIntOrNull() ?: 0
+        versionCode = ciRun + 10
+        versionName = "0.1.$versionCode"
+        val b64 = java.util.Base64.getEncoder()
+        resValue("string", "citigen_updater_url_b64", b64.encodeToString((System.getenv("UPDATER_URL") ?: "").trim().trimEnd('/').toByteArray()))
+        resValue("string", "citigen_updater_key_b64", b64.encodeToString((System.getenv("UPDATER_KEY") ?: "").trim().toByteArray()))
         ndk {
             // Some native dependencies (Tesseract, LiteRT) only ship 64-bit
             // libraries. Restricting the APK to 64-bit prevents installation
