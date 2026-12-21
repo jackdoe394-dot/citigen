@@ -145,24 +145,24 @@ fun AudiobooksScreen(
         containerColor = Color.Transparent,
         topBar = {
             TopAppBar(
-                title = { Text("Audiobooks", color = Color.White) },
+                title = { Text("Audiobooks", color = Color.White, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis) },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back", tint = Color.White)
                     }
                 },
                 actions = {
-                    TextButton(onClick = { showAddSiteDialog = true }) {
+                    TextButton(onClick = { showAddSiteDialog = true }, contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 6.dp)) {
                         Icon(Icons.Filled.Add, contentDescription = null, tint = appTheme.accent, modifier = Modifier.size(18.dp))
                         Spacer(Modifier.width(2.dp))
-                        Text("Add Site", color = appTheme.accent)
+                        Text("Site", color = appTheme.accent, maxLines = 1, softWrap = false)
                     }
-                    TextButton(onClick = { localAudioPicker.launch(arrayOf("audio/*")) }) {
-                        Text("Local", color = appTheme.accent)
+                    TextButton(onClick = { localAudioPicker.launch(arrayOf("audio/*")) }, contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 6.dp)) {
+                        Text("Local", color = appTheme.accent, maxLines = 1, softWrap = false)
                     }
                     state.activeBook?.let { active ->
-                        TextButton(onClick = { viewModel.openBookDetails(active) }) {
-                            Text("Chapters", color = appTheme.accent)
+                        TextButton(onClick = { viewModel.openBookDetails(active) }, contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 6.dp)) {
+                            Text("Chapters", color = appTheme.accent, maxLines = 1, softWrap = false)
                         }
                     }
                 },
@@ -446,10 +446,8 @@ private fun AudiobookResultCard(
             .clickable(onClick = onCardClick),
         colors = CardDefaults.cardColors(containerColor = SciFiPanelStrong),
     ) {
-        Row(
-            modifier = Modifier.padding(12.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
+        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
             AsyncImage(
                 model = book.coverUrl,
                 contentDescription = book.title,
@@ -476,32 +474,12 @@ private fun AudiobookResultCard(
                     overflow = TextOverflow.Ellipsis,
                 )
                 Spacer(Modifier.height(4.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Text(
-                        text = when {
-                            isStarting -> "Starting…"
-                            isPlaying -> "Playing · Tap for chapters"
-                            isActive -> "Paused · Tap for chapters"
-                            else -> "Tap to play"
-                        },
-                        style = MaterialTheme.typography.labelSmall,
-                        color = if (isActive || isStarting) {
-                            ModernTokens.AccentBlue
-                        } else {
-                            MaterialTheme.colorScheme.onSurfaceVariant
-                        },
-                    )
-                    book.language?.takeIf { it.isNotBlank() }?.let { lang ->
-                        Text("·", style = MaterialTheme.typography.labelSmall)
-                        Text(lang, style = MaterialTheme.typography.labelSmall)
-                    }
-                    book.year?.takeIf { it.isNotBlank() }?.let { yr ->
-                        Text("·", style = MaterialTheme.typography.labelSmall)
-                        Text(yr, style = MaterialTheme.typography.labelSmall)
-                    }
-                }
+                val st = when { isStarting -> "Starting…"; isPlaying -> "Playing · Tap for chapters"; isActive -> "Paused · Tap for chapters"; else -> "Tap to play" }
+                val meta = listOfNotNull(st, book.language?.takeIf { it.isNotBlank() }, book.year?.takeIf { it.isNotBlank() }).joinToString(" · ")
+                Text(meta, style = MaterialTheme.typography.labelSmall, maxLines = 1, overflow = TextOverflow.Ellipsis, color = if (isActive || isStarting) ModernTokens.AccentBlue else MaterialTheme.colorScheme.onSurfaceVariant)
             }
-            Spacer(Modifier.width(6.dp))
+            }
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) {
             if (onDeleteCustom != null) {
                 IconButton(onClick = onDeleteCustom) {
                     Icon(
@@ -530,8 +508,9 @@ private fun AudiobookResultCard(
                         modifier = Modifier.size(18.dp),
                     )
                     Spacer(Modifier.width(4.dp))
-                    Text(if (isPlaying) "Pause" else "Play")
+                    Text(if (isPlaying) "Pause" else "Play", maxLines = 1, softWrap = false)
                 }
+            }
             }
         }
     }

@@ -287,7 +287,7 @@ fun CitigenAdaptiveScaffold(
                         .fillMaxWidth()
                         .then(
                             if (appThemeActive) {
-                                Modifier.background(appTheme!!.backgroundBrush())
+                                Modifier
                             } else {
                                 Modifier
                             },
@@ -301,6 +301,7 @@ fun CitigenAdaptiveScaffold(
                         ),
                 ) {
                     if (appThemeActive && appTheme != null) {
+                        AuroraBackdrop(modifier = Modifier.matchParentSize())
                         MaterialTheme(
                             colorScheme = MaterialTheme.colorScheme.copy(
                                 primary = appTheme.accent,

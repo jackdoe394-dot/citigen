@@ -38,6 +38,7 @@ fun OpdsCatalogScreen(
     val feed = state.currentFeed
     val active = state.selectedCatalog
     Scaffold(
+        containerColor = androidx.compose.ui.graphics.Color.Transparent,
         topBar = {
             TopAppBar(
                 title = {

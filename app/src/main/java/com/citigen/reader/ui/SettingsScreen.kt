@@ -301,7 +301,7 @@ fun SettingsScreen(
         "Encrypted backup v2 chunked-GCM · Diagnostic profile: ${android.os.Build.MODEL}"
 
     Scaffold(
-        containerColor = appTheme.backgroundTop,
+        containerColor = Color.Transparent,
         topBar = {
             ExecutiveSettingsTopBar(
                 title = "Reader settings",

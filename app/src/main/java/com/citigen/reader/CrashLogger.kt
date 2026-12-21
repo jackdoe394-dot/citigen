@@ -405,6 +405,13 @@ object CrashLogger {
         }
         val tag = sessionTag(context)
         val breadcrumbs = readBreadcrumbs(context, tag)
+        val hasUi = sessionText.contains("First activity:")
+        val onlyCreated = breadcrumbs.lineSequence().filter { it.isNotBlank() }.all { it.contains("App process created") }
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R && !hasUi && onlyCreated) {
+            runCatching { session.delete() }
+            runCatching { File(dir, BREADCRUMB_FILE).delete() }
+            return
+        }
         val exitRecord = latestExitRecord(context, sessionModified)
         // An APK install/update or permission change kills the old process with
         // REASON_PACKAGE_UPDATED / REASON_PACKAGE_STATE_CHANGE (or an
