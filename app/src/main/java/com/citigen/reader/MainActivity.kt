@@ -95,6 +95,7 @@ class MainActivity : ComponentActivity() {
             ) {
                 ArtworkAppTheme(artworkAccent = artworkAccent) {
                     ProvideCitigenAdaptiveMetrics {
+                        AppUpdatePromptHost()
                         ReaderApp(
                             libraryRepository = app.libraryRepository,
                             settingsRepository = app.settingsRepository,

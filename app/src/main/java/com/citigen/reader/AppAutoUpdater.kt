@@ -1,5 +1,6 @@
 package com.citigen.reader
 
+import android.app.Activity
 import android.app.PendingIntent
 import android.content.BroadcastReceiver
 import android.content.Context
@@ -49,6 +50,9 @@ data class UpdateUiState(
     val busy: Boolean = false,
     val status: String = "",
     val needsInstallPermission: Boolean = false,
+    val readyName: String = "",
+    val readyApkPath: String? = null,
+    val showPrompt: Boolean = false,
     val pendingConfirmIntent: Intent? = null,
 )
 
@@ -127,33 +131,36 @@ object AppAutoUpdater {
                     _state.value = _state.value.copy(busy = false, status = if (manual) "Up to date (v$localCode)" else "")
                     return@launch
                 }
-                if (!app.packageManager.canRequestPackageInstalls()) {
-                    _state.value = _state.value.copy(
-                        busy = false, needsInstallPermission = true,
-                        status = "Update $remoteName ready — allow 'Install unknown apps' first",
-                    )
-                    withContext(Dispatchers.Main) {
-                        if (manual) openInstallPermissionSettings(app)
-                        else Toast.makeText(app, "Citigen update $remoteName ready in Settings", Toast.LENGTH_LONG).show()
-                    }
-                    return@launch
+                val apk = File(app.cacheDir, "citigen-upd-$remoteCode.apk")
+                if (!apk.isFile || apk.length() <= 0L) {
+                    _state.value = _state.value.copy(status = "Downloading $remoteName…")
+                    val tmp = File(app.cacheDir, "citigen-upd.tmp")
+                    val sha = downloadApk("$baseUrl/latest.apk", appKey, tmp)
+                    if (expectedSha.isNotEmpty() && sha != expectedSha) { tmp.delete(); _state.value = _state.value.copy(busy = false, status = "Checksum mismatch"); return@launch }
+                    if (!tmp.renameTo(apk)) { tmp.copyTo(apk, true); tmp.delete() }
                 }
-                _state.value = _state.value.copy(status = "Downloading $remoteName…", needsInstallPermission = false)
-                val apkFile = File(app.cacheDir, "citigen-update.apk")
-                val actualSha = downloadApk("$baseUrl/latest.apk", appKey, apkFile)
-                if (expectedSha.isNotEmpty() && actualSha != expectedSha) {
-                    apkFile.delete()
-                    _state.value = _state.value.copy(busy = false, status = "Checksum mismatch — aborted")
-                    return@launch
-                }
-                _state.value = _state.value.copy(status = "Installing $remoteName…")
-                commitInstall(app, apkFile)
+                _state.value = _state.value.copy(busy = false, readyName = remoteName, readyApkPath = apk.absolutePath, showPrompt = true, status = "Update $remoteName ready")
             } catch (t: Throwable) {
                 _state.value = _state.value.copy(busy = false, status = if (manual) "Update check failed: ${t.message}" else "")
             }
         }
     }
 
+    fun dismissPrompt() { _state.value = _state.value.copy(showPrompt = false) }
+    fun installReady(ctx: Context) {
+        val app = ctx.applicationContext; val st = _state.value; if (st.busy) return
+        val f = st.readyApkPath?.let(::File)?.takeIf { it.isFile } ?: run { checkAndInstall(ctx, true); return }
+        if (!app.packageManager.canRequestPackageInstalls()) { openInstallPermissionSettings(ctx); return }
+        scope.launch {
+            _state.value = _state.value.copy(busy = true, showPrompt = false, status = "Installing ${st.readyName}…")
+            try { commitInstall(app, f) } catch (t: Throwable) { _state.value = _state.value.copy(busy = false, status = "Install failed: ${t.message}") }
+        }
+    }
+
+    fun launchConfirm(ctx: Context, i: Intent) {
+        val li = Intent(i).apply { if (ctx !is Activity) addFlags(Intent.FLAG_ACTIVITY_NEW_TASK) }
+        if (runCatching { ctx.startActivity(li) }.isSuccess) _state.value = _state.value.copy(pendingConfirmIntent = null)
+    }
     private fun fetchJson(url: String, key: String): JSONObject {
         val conn = (URL(url).openConnection() as HttpURLConnection).apply {
             connectTimeout = 15_000; readTimeout = 20_000
@@ -213,17 +220,15 @@ object AppAutoUpdater {
             )
             session.commit(pi.intentSender)
         }
-        apkFile.delete()
     }
 
     fun onInstallResult(app: Context, status: Int, msg: String?, confirm: Intent?) {
         when (status) {
             PackageInstaller.STATUS_PENDING_USER_ACTION -> {
                 _state.value = _state.value.copy(busy = false, status = "Confirmation required to finish update", pendingConfirmIntent = confirm)
-                if (confirm != null) runCatching { app.startActivity(confirm.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
             }
-            PackageInstaller.STATUS_SUCCESS -> _state.value = _state.value.copy(busy = false, status = "Update installed", pendingConfirmIntent = null)
-            PackageInstaller.STATUS_FAILURE_ABORTED -> _state.value = _state.value.copy(busy = false, status = "Update canceled", pendingConfirmIntent = null)
+            PackageInstaller.STATUS_SUCCESS -> _state.value = _state.value.copy(busy = false, status = "Update installed", readyApkPath = null, showPrompt = false, pendingConfirmIntent = null)
+            PackageInstaller.STATUS_FAILURE_ABORTED -> _state.value = _state.value.copy(busy = false, status = if (msg.isNullOrBlank()) "Update canceled" else "Update canceled: $msg", pendingConfirmIntent = null)
             else -> _state.value = _state.value.copy(busy = false, status = "Install failed ($status): ${msg.orEmpty()}", pendingConfirmIntent = null)
         }
     }
@@ -242,6 +247,7 @@ fun AppUpdateSettingsContent() {
         }
         if (st.status.isNotEmpty()) Text(st.status, style = MaterialTheme.typography.bodySmall)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            if (st.readyApkPath != null && !st.busy) { Button(onClick = { AppAutoUpdater.installReady(ctx) }) { Text("Install") } }
             Button(enabled = !st.busy, onClick = { AppAutoUpdater.checkAndInstall(ctx, manual = true) }) {
                 Text(if (st.busy) "Working…" else "Check for updates")
             }
@@ -252,9 +258,27 @@ fun AppUpdateSettingsContent() {
             }
         }
         st.pendingConfirmIntent?.let { ci ->
-            OutlinedButton(onClick = { runCatching { ctx.startActivity(ci.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } }) {
+            OutlinedButton(onClick = { AppAutoUpdater.launchConfirm(ctx, ci) }) {
                 Text("Tap to confirm update")
             }
         }
+    }
+}
+
+@Composable
+fun AppUpdatePromptHost() {
+    val ctx = LocalContext.current
+    val st by AppAutoUpdater.state.collectAsState()
+    LaunchedEffect(st.pendingConfirmIntent) {
+        st.pendingConfirmIntent?.let { AppAutoUpdater.launchConfirm(ctx, it) }
+    }
+    if (st.showPrompt && st.readyApkPath != null) {
+        AlertDialog(
+            onDismissRequest = { AppAutoUpdater.dismissPrompt() },
+            title = { Text("Update ready (${st.readyName})") },
+            text = { Text("A new Citigen update finished downloading in the background. Install it now?") },
+            confirmButton = { Button(onClick = { AppAutoUpdater.installReady(ctx) }) { Text("Install") } },
+            dismissButton = { TextButton(onClick = { AppAutoUpdater.dismissPrompt() }) { Text("Later") } },
+        )
     }
 }
