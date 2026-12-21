@@ -1593,6 +1593,8 @@ fun NewspaperArticleReaderScreen(
     var translationModuleUsed by remember { mutableStateOf<TranslationModule?>(null) }
     var translationAttempts by remember { mutableStateOf<String?>(null) }
     var newsThemeMenuExpanded by remember { mutableStateOf(false) }
+    val readerArticleUrl = state.article?.articleUrl.orEmpty()
+    var jsOffWebMode by remember(readerArticleUrl) { mutableStateOf(false) }
     // SYSTEM is resolved here so the article body follows the phone setting,
     // while the default stays the original white paper look.
     val articleTheme = settings.newsArticleTheme.resolved(isSystemInDarkTheme())
@@ -1612,7 +1614,6 @@ fun NewspaperArticleReaderScreen(
         translationError = null
         translationAttempts = null
         val articleUrl = state.article?.articleUrl.orEmpty()
-        var jsOffWebMode by remember(articleUrl) { mutableStateOf(false) }
         val cacheKey = NewsTranslationCache.key(articleUrl, source, target, state.text)
         val cached = NewsTranslationCache.get(cacheKey)
         if (cached != null) {
@@ -1739,7 +1740,7 @@ fun NewspaperArticleReaderScreen(
                         translationVisible = true
                         triggerTranslation()
                     }) { Text("Translate") }
-                    if (articleUrl.isNotBlank()) { TextButton(onClick = { jsOffWebMode = !jsOffWebMode }) { Text(if (jsOffWebMode) "Reader" else "JS-Off") } }
+                    if (readerArticleUrl.isNotBlank()) { TextButton(onClick = { jsOffWebMode = !jsOffWebMode }) { Text(if (jsOffWebMode) "Reader" else "JS-Off") } }
                     TextButton(onClick = onOpenBrowser) { Text("Browser") }
                 },
             )
@@ -1791,8 +1792,8 @@ fun NewspaperArticleReaderScreen(
                 if (state.isFallbackSummary && !jsOffWebMode) {
                     NewsFallbackBanner(articleUrl, { jsOffWebMode = true }, onOpenBrowser)
                 }
-                if (jsOffWebMode && articleUrl.isNotBlank()) {
-                    NewsJsOffWebView(url = articleUrl, modifier = Modifier.fillMaxSize())
+                if (jsOffWebMode && readerArticleUrl.isNotBlank()) {
+                    NewsJsOffWebView(url = readerArticleUrl, modifier = Modifier.fillMaxSize())
                 } else                 if (state.text.isNotBlank()) {
                     com.citigen.reader.ui.components.HtmlReaderView(
                         html = TextUtils.htmlEncode(state.text).replace("\n", "<br>"),
