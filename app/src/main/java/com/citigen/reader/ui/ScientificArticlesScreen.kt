@@ -183,7 +183,7 @@ fun ScientificArticlesScreen(
                     }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = appTheme.cardSurface,
+                    containerColor = appTheme.cardSurface.copy(alpha = 0.42f),
                 ),
             )
         },
@@ -308,7 +308,7 @@ private fun SearchCard(
 
     Card(
         modifier = Modifier.fillMaxWidth(),
-        colors = CardDefaults.cardColors(containerColor = SciFiPanel),
+        colors = CardDefaults.cardColors(containerColor = SciFiPanel.copy(alpha = 0.42f)),
     ) {
         Column(
             Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
@@ -418,7 +418,7 @@ private fun ResultsPane(
         state.message != null -> {
             Card(
                 modifier = modifier.fillMaxWidth(),
-                colors = CardDefaults.cardColors(containerColor = SciFiPanel),
+                colors = CardDefaults.cardColors(containerColor = SciFiPanel.copy(alpha = 0.42f)),
             ) {
                 Column(Modifier.padding(14.dp)) {
                     Text(state.message.orEmpty())
@@ -510,7 +510,7 @@ private fun ScientificArticleCard(
     val context = LocalContext.current
     Card(
         modifier = Modifier.fillMaxWidth(),
-        colors = CardDefaults.cardColors(containerColor = SciFiPanelStrong),
+        colors = CardDefaults.cardColors(containerColor = SciFiPanelStrong.copy(alpha = 0.48f)),
     ) {
         Column(Modifier.padding(12.dp)) {
             Row(
@@ -747,7 +747,7 @@ fun ScientificWebView(
                     }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = SciFiPanelStrong,
+                    containerColor = SciFiPanelStrong.copy(alpha = 0.48f),
                 ),
             )
         },

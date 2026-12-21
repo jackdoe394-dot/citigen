@@ -301,7 +301,7 @@ fun CitigenAdaptiveScaffold(
                         ),
                 ) {
                     if (appThemeActive && appTheme != null) {
-                        AuroraBackdrop(modifier = Modifier.matchParentSize())
+                        AuroraBackdrop(appTheme = appTheme, modifier = Modifier.matchParentSize())
                         MaterialTheme(
                             colorScheme = MaterialTheme.colorScheme.copy(
                                 primary = appTheme.accent,
@@ -310,8 +310,8 @@ fun CitigenAdaptiveScaffold(
                                 onSurface = Color.White,
                                 onSurfaceVariant = Color(0xFFE2E8F0),
                                 onPrimaryContainer = Color.White,
-                                surface = appTheme.cardSurface,
-                                surfaceVariant = appTheme.cardSurface,
+                                surface = appTheme.cardSurface.copy(alpha = 0.48f),
+                                surfaceVariant = appTheme.cardSurface.copy(alpha = 0.38f),
                                 background = appTheme.backgroundTop,
                             ),
                         ) {

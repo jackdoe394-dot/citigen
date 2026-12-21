@@ -707,6 +707,7 @@ private fun CompanionBubble(
         MaterialTheme.colorScheme.surfaceVariant
     }
     val linkColor = MaterialTheme.colorScheme.primary
+    val bubbleCtx = androidx.compose.ui.platform.LocalContext.current
 
     Column(modifier = Modifier.fillMaxWidth(), horizontalAlignment = align) {
         Surface(
@@ -722,7 +723,9 @@ private fun CompanionBubble(
                         buildLinkedCitations(message.text, message.evidence, linkColor, onInspectEvidence)
                     }
                 }
-                MaterialText(text = annotated, style = MaterialTheme.typography.bodyMedium)
+                SelectionContainer {
+                    MaterialText(text = annotated, style = MaterialTheme.typography.bodyMedium)
+                }
 
                 if (!message.isUser) {
                     Row(
@@ -731,6 +734,7 @@ private fun CompanionBubble(
                             .padding(top = 6.dp),
                         horizontalArrangement = Arrangement.End,
                     ) {
+                        TextButton(onClick = { (bubbleCtx.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as ClipboardManager).setPrimaryClip(ClipData.newPlainText("Companion", message.text)); Toast.makeText(bubbleCtx, com.citigen.reader.ui.AppStrings.tr(bubbleCtx, "Copied to clipboard"), Toast.LENGTH_SHORT).show() }, contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp)) { Icon(Icons.Default.ContentCopy, null, Modifier.size(16.dp)); Spacer(Modifier.width(4.dp)); Text("Copy", style = MaterialTheme.typography.labelSmall) }
                         TextButton(
                             onClick = onSaveNote,
                             contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp),

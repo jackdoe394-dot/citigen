@@ -168,7 +168,7 @@ fun TopMovingNewsTicker(
         verticalArrangement = Arrangement.spacedBy(6.dp),
         modifier = modifier
             .fillMaxWidth()
-            .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.72f))
+            .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.44f))
             .padding(vertical = 8.dp),
     ) {
             LazyRow(
@@ -532,7 +532,7 @@ fun FlipboardMagazineCard(
     val stories = section.articles
     Card(
         colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.82f),
+            containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.44f),
             contentColor = MaterialTheme.colorScheme.onSurface,
         ),
         // Avoid a full-card graphics layer on slower devices.
@@ -1025,6 +1025,7 @@ fun NewspapersSearchScreen(
 
     Scaffold(
         modifier = modifier,
+        containerColor = androidx.compose.ui.graphics.Color.Transparent,
         snackbarHost = { SnackbarHost(snackbarHostState) },
         topBar = {
             val hasActiveNewsSubwindow = topicDetail != null ||
@@ -1471,7 +1472,7 @@ private fun NewspaperSourceRow(
 ) {
     Card(
         colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.7f),
+            containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.44f),
         ),
         elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
         modifier = Modifier.fillMaxWidth(),

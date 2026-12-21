@@ -90,7 +90,7 @@ fun StandaloneAiScreen(
     val messages = remember { mutableStateListOf<GeneralAiChatMessage>() }
     val appTheme = LocalAppTheme.current
     val emerald = appTheme.accent
-    val cardBg = appTheme.cardSurface
+    val cardBg = appTheme.cardSurface.copy(alpha = 0.46f)
     val borderCol = appTheme.cardBorder
 
     fun submitQuestion(rawPrompt: String = query) {

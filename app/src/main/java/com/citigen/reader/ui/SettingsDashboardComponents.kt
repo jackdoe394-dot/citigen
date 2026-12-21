@@ -85,7 +85,7 @@ fun ExecutiveBadgePill(
     val appTheme = LocalAppTheme.current
     Surface(
         shape = RoundedCornerShape(6.dp),
-        color = appTheme.backgroundTop.copy(alpha = 0.85f),
+        color = appTheme.backgroundTop.copy(alpha = 0.42f),
         border = BorderStroke(1.dp, appTheme.cardBorder),
         modifier = modifier,
     ) {
@@ -161,7 +161,7 @@ fun SettingsDashboardTile(
     Surface(
         onClick = onClick,
         shape = RoundedCornerShape(14.dp),
-        color = appTheme.cardSurface,
+        color = appTheme.cardSurface.copy(alpha = 0.44f),
         border = BorderStroke(1.dp, appTheme.cardBorder),
         modifier = modifier.fillMaxWidth(),
     ) {
@@ -175,7 +175,7 @@ fun SettingsDashboardTile(
                     .align(Alignment.Top)
                     .size(42.dp)
                     .clip(RoundedCornerShape(10.dp))
-                    .background(appTheme.backgroundTop.copy(alpha = 0.85f))
+                    .background(appTheme.backgroundTop.copy(alpha = 0.42f))
                     .border(1.dp, appTheme.cardBorder, RoundedCornerShape(10.dp)),
             ) {
                 if (customIcon != null) {
@@ -256,7 +256,7 @@ fun ExecutiveSettingsTopBar(
         verticalAlignment = Alignment.CenterVertically,
         modifier = modifier
             .fillMaxWidth()
-            .background(appTheme.cardSurface.copy(alpha = 0.94f))
+            .background(appTheme.cardSurface.copy(alpha = 0.46f))
             .statusBarsPadding()
             .padding(top = 16.dp, bottom = 10.dp, start = 8.dp, end = 8.dp),
     ) {
@@ -300,7 +300,7 @@ fun SettingsSubWindowHeader(
     val appTheme = LocalAppTheme.current
     Surface(
         shape = RoundedCornerShape(12.dp),
-        color = appTheme.cardSurface,
+        color = appTheme.cardSurface.copy(alpha = 0.44f),
         border = BorderStroke(1.dp, appTheme.cardBorder),
         modifier = modifier
             .fillMaxWidth()
@@ -353,7 +353,7 @@ fun VividAppThemesPickerSection(
     Column(modifier = modifier.fillMaxWidth()) {
         Surface(
             shape = RoundedCornerShape(12.dp),
-            color = appTheme.backgroundTop.copy(alpha = 0.72f),
+            color = appTheme.backgroundTop.copy(alpha = 0.38f),
             border = BorderStroke(1.dp, appTheme.cardBorder),
             modifier = Modifier.fillMaxWidth(),
         ) {
@@ -365,7 +365,7 @@ fun VividAppThemesPickerSection(
                     color = ExecutiveSettingsTokens.PrimaryText,
                 )
                 Text(
-                    "• App Themes: applied ONLY to Settings, Find books, Science, AI, Radio, and Audiobooks.",
+                    "• App Themes: applied ONLY to Settings, News, Find books, Science, AI, Radio, and Audiobooks.",
                     style = MaterialTheme.typography.bodySmall,
                     color = ExecutiveSettingsTokens.BodyText,
                 )
@@ -375,7 +375,7 @@ fun VividAppThemesPickerSection(
                     color = ExecutiveSettingsTokens.TelemetryText,
                 )
                 Text(
-                    "• Reading & News Themes: EPUB, PDF, DjVu, and News keep their own themes.",
+                    "• Reading & News Themes: EPUB, PDF, DjVu, and News articles keep their own themes.",
                     style = MaterialTheme.typography.bodySmall,
                     color = ExecutiveSettingsTokens.TelemetryText,
                 )

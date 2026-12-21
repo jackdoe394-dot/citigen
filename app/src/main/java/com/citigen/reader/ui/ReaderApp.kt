@@ -512,6 +512,7 @@ fun ReaderApp(
         settings.customAppThemeSurfaceArgb,
     )
     val appThemeRoutes = setOf(
+        Route.NEWSPAPERS,
         Route.FIND_BOOKS,
         Route.SCIENTIFIC_ARTICLES,
         Route.SCIENTIFIC_SEARCH,

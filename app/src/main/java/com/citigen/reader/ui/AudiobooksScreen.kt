@@ -167,7 +167,7 @@ fun AudiobooksScreen(
                     }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = appTheme.cardSurface,
+                    containerColor = appTheme.cardSurface.copy(alpha = 0.42f),
                 ),
             )
         },
@@ -184,7 +184,7 @@ fun AudiobooksScreen(
                 state.message?.let { msg ->
                     Card(
                         modifier = Modifier.fillMaxWidth(),
-                        colors = CardDefaults.cardColors(containerColor = SciFiPanel),
+                        colors = CardDefaults.cardColors(containerColor = SciFiPanel.copy(alpha = 0.42f)),
                     ) {
                         Row(
                             modifier = Modifier
@@ -207,7 +207,7 @@ fun AudiobooksScreen(
                 if (state.isSearching) {
                     Card(
                         modifier = Modifier.fillMaxWidth(),
-                        colors = CardDefaults.cardColors(containerColor = SciFiPanel),
+                        colors = CardDefaults.cardColors(containerColor = SciFiPanel.copy(alpha = 0.42f)),
                     ) {
                         Row(
                             modifier = Modifier.padding(16.dp),
@@ -444,7 +444,7 @@ private fun AudiobookResultCard(
         modifier = Modifier
             .fillMaxWidth()
             .clickable(onClick = onCardClick),
-        colors = CardDefaults.cardColors(containerColor = SciFiPanelStrong),
+        colors = CardDefaults.cardColors(containerColor = SciFiPanelStrong.copy(alpha = 0.48f)),
     ) {
         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {

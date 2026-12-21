@@ -407,7 +407,7 @@ object CrashLogger {
         val breadcrumbs = readBreadcrumbs(context, tag)
         val hasUi = sessionText.contains("First activity:")
         val onlyCreated = breadcrumbs.lineSequence().filter { it.isNotBlank() }.all { it.contains("App process created") }
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R && !hasUi && onlyCreated) {
+        if (!hasUi && onlyCreated) {
             runCatching { session.delete() }
             runCatching { File(dir, BREADCRUMB_FILE).delete() }
             return
@@ -507,7 +507,9 @@ object CrashLogger {
         return description.contains("installpackageli") ||
             description.contains("due to install") ||
             description.contains("package updated") ||
-            description.contains("package state change")
+            description.contains("package state change") ||
+            description.contains("screenoffcpucheckkill") ||
+            description.contains("swipeupclean")
     }
 
     /** True when a stored abrupt-exit report only describes an install/update. */
@@ -517,7 +519,7 @@ object CrashLogger {
             .find(report)?.groupValues?.getOrNull(1)?.toIntOrNull()
         if (code != null && code in expectedExitReasonCodes) return true
         val lower = report.lowercase(Locale.ROOT)
-        return lower.contains("installpackageli") || lower.contains("due to install")
+        return lower.contains("installpackageli") || lower.contains("due to install") || lower.contains("screenoffcpucheckkill") || lower.contains("swipeupclean")
     }
 
     private fun latestExitRecord(

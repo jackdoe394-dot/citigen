@@ -133,7 +133,7 @@ fun RadioScreen(
                     }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = appTheme.cardSurface,
+                    containerColor = appTheme.cardSurface.copy(alpha = 0.42f),
                 ),
             )
         },
@@ -150,7 +150,7 @@ fun RadioScreen(
                 if (state.isSearching) {
                     Card(
                         modifier = Modifier.fillMaxWidth(),
-                        colors = CardDefaults.cardColors(containerColor = SciFiPanel),
+                        colors = CardDefaults.cardColors(containerColor = SciFiPanel.copy(alpha = 0.42f)),
                     ) {
                         Row(
                             modifier = Modifier.padding(16.dp),
@@ -173,7 +173,7 @@ fun RadioScreen(
                             item(key = "banner") {
                                 Card(
                                     modifier = Modifier.fillMaxWidth(),
-                                    colors = CardDefaults.cardColors(containerColor = SciFiPanel),
+                                    colors = CardDefaults.cardColors(containerColor = SciFiPanel.copy(alpha = 0.42f)),
                                 ) {
                                     Row(
                                         modifier = Modifier
@@ -361,7 +361,7 @@ private fun RadioStationCard(
         modifier = Modifier
             .fillMaxWidth()
             .clickable(onClick = onPlayOrPause),
-        colors = CardDefaults.cardColors(containerColor = SciFiPanelStrong),
+        colors = CardDefaults.cardColors(containerColor = SciFiPanelStrong.copy(alpha = 0.48f)),
     ) {
         Row(
             modifier = Modifier.padding(12.dp),
