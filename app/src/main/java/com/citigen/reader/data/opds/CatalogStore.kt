@@ -16,6 +16,8 @@ private data class CatalogStoreState(
     val preferredFormats: Map<String, CatalogFormat> = emptyMap(),
     val globalPreferredFormat: CatalogFormat = CatalogFormat.EPUB,
     val credentials: Map<String, CatalogAuthCredentials> = emptyMap(),
+    val remoteCatalogs: List<CatalogSourceConfig> = emptyList(),
+    val remoteSynced: Boolean = false,
 )
 
 class CatalogStore(context: Context) {
@@ -116,10 +118,17 @@ class CatalogStore(context: Context) {
         return runCatching { json.decodeFromString<CatalogStoreState>(raw) }.getOrDefault(CatalogStoreState())
     }
 
-    private fun buildCatalogList(state: CatalogStoreState): List<CatalogSourceConfig> =
-        (DefaultCatalogs.entries + state.customCatalogs).map { cfg ->
+    fun setRemoteCatalogs(catalogs: List<CatalogSourceConfig>) = mutate { cur ->
+        cur.copy(remoteCatalogs = catalogs, remoteSynced = true)
+    }
+
+    private fun buildCatalogList(state: CatalogStoreState): List<CatalogSourceConfig> {
+        val rIds = state.remoteCatalogs.map { it.id }.toSet()
+        val defs = DefaultCatalogs.entries.filterNot { it.id in rIds || (state.remoteSynced && it.id == DefaultCatalogs.BOOK_WORKER_ID) }
+        return (state.remoteCatalogs + defs + state.customCatalogs).map { cfg ->
             cfg.copy(preferredFormat = state.preferredFormats[cfg.id] ?: cfg.preferredFormat)
         }
+    }
 
     companion object {
         private const val PREFS_NAME = "citigen_opds_catalogs"

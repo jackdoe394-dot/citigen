@@ -96,6 +96,7 @@ class OpdsCatalogViewModel(
             }
         }
         viewModelScope.launch { activeDownloads.collect { recomputeMatches() } }
+        viewModelScope.launch { repository.syncRemoteAddons() }
         selectAllBooks()
     }
 

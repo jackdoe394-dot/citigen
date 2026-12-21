@@ -31,6 +31,8 @@ class CatalogRepository(
     private val iaAdapter = InternetArchiveCatalogAdapter(httpClient)
     private val pbAdapter = publicBookRepository?.let { PublicBookCatalogAdapter(it) }
 
+    suspend fun syncRemoteAddons(): Boolean = RemoteAddonSync.sync(httpClient, store)
+
     private fun keyFor(id: String): String =
         store.credentialsFor(id)?.let { it.bearerToken.ifBlank { it.username } }?.trim().orEmpty()
 
