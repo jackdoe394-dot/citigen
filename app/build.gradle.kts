@@ -1,3 +1,4 @@
+import java.util.Base64
 import java.util.Properties
 
 plugins {
@@ -19,7 +20,7 @@ android {
         val ciRun = System.getenv("GITHUB_RUN_NUMBER")?.toIntOrNull() ?: 0
         versionCode = ciRun + 10
         versionName = "0.1.$versionCode"
-        val b64 = java.util.Base64.getEncoder()
+        val b64 = Base64.getEncoder()
         resValue("string", "citigen_updater_url_b64", b64.encodeToString((System.getenv("UPDATER_URL") ?: "").trim().trimEnd('/').toByteArray()))
         resValue("string", "citigen_updater_key_b64", b64.encodeToString((System.getenv("UPDATER_KEY") ?: "").trim().toByteArray()))
         ndk {
