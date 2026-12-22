@@ -1,4 +1,6 @@
 package com.citigen.reader.ui.news
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.foundation.layout.PaddingValues
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -61,9 +63,9 @@ fun <T> NewsFoldingPaperPager(
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(horizontal = 12.dp, vertical = 8.dp)
+                .padding(horizontal = 2.dp, vertical = 4.dp)
                 .graphicsLayer {
-                    cameraDistance = 14f * density
+                    cameraDistance = 18f * density
                     if (pageOffset < 0f) {
                         // Outgoing sheet folds upward around the top edge
                         transformOrigin = TransformOrigin(0.5f, 0f)
@@ -91,43 +93,30 @@ fun <T> NewsFoldingPaperPager(
                     Column(
                         modifier = Modifier
                             .fillMaxSize()
-                            .padding(16.dp),
+                            .padding(horizontal = 12.dp, vertical = 10.dp),
                     ) {
                         Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
                             cardContent(item)
                         }
 
-                        Spacer(Modifier.height(12.dp))
+                        Spacer(Modifier.height(8.dp))
 
                         // Bottom action bar: Read, Browser, Translate (Next button removed)
                         Row(
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
                             modifier = Modifier.fillMaxWidth(),
                         ) {
-                            Button(
-                                onClick = { onRead(item) },
-                                modifier = Modifier.weight(1f),
-                            ) {
-                                Text("Read")
+                            val pad = PaddingValues(horizontal = 6.dp, vertical = 0.dp)
+                            val st = MaterialTheme.typography.labelMedium
+                            Button(onClick = { onRead(item) }, contentPadding = pad, modifier = Modifier.weight(0.85f).height(38.dp)) {
+                                Text("Read", maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis, style = st)
                             }
-                            OutlinedButton(
-                                onClick = { onOpenBrowser(item) },
-                                modifier = Modifier.weight(1f),
-                            ) {
-                                Text("Browser")
+                            OutlinedButton(onClick = { onOpenBrowser(item) }, contentPadding = pad, modifier = Modifier.weight(1f).height(38.dp)) {
+                                Text("Browser", maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis, style = st)
                             }
-                            OutlinedButton(
-                                onClick = { onToggleTranslate(item) },
-                                enabled = !isTranslating(item),
-                                modifier = Modifier.weight(1f),
-                            ) {
-                                Text(
-                                    when {
-                                        isTranslating(item) -> "Translating…"
-                                        isTranslated(item) -> "Original"
-                                        else -> "Translate"
-                                    },
-                                )
+                            OutlinedButton(onClick = { onToggleTranslate(item) }, enabled = !isTranslating(item), contentPadding = pad, modifier = Modifier.weight(1.15f).height(38.dp)) {
+                                val lbl = when { isTranslating(item) -> "Translating…"; isTranslated(item) -> "Original"; else -> "Translate" }
+                                Text(lbl, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis, style = st)
                             }
                         }
                     }

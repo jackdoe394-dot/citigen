@@ -1,5 +1,7 @@
 package com.citigen.reader.news
 
+import androidx.compose.material3.ButtonDefaults
+
 import android.content.Intent
 import android.net.Uri
 import android.widget.Toast
@@ -1050,13 +1052,17 @@ fun NewspapersSearchScreen(
             TopAppBar(
                 title = {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Text("Newspapers", style = MaterialTheme.typography.titleMedium, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
-                        FilterChip(
-                            selected = viewMode == NewsViewMode.FLIP,
+                        Text("Newspapers", style = MaterialTheme.typography.titleSmall, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
+                        OutlinedButton(
                             onClick = { viewMode = if (viewMode == NewsViewMode.FLIP) NewsViewMode.LIST else NewsViewMode.FLIP },
-                            label = { Text("Flip", maxLines = 1, softWrap = false, style = MaterialTheme.typography.labelMedium) },
-                            leadingIcon = { Icon(Icons.Rounded.AutoStories, contentDescription = "Flip view", modifier = Modifier.size(16.dp)) },
-                        )
+                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp),
+                            modifier = Modifier.height(32.dp),
+                            colors = if (viewMode == NewsViewMode.FLIP) ButtonDefaults.outlinedButtonColors(containerColor = MaterialTheme.colorScheme.primaryContainer, contentColor = MaterialTheme.colorScheme.onPrimaryContainer) else ButtonDefaults.outlinedButtonColors(),
+                        ) {
+                            Icon(Icons.Rounded.AutoStories, contentDescription = "Flip view", modifier = Modifier.size(14.dp))
+                            Spacer(Modifier.width(3.dp))
+                            Text("Flip", maxLines = 1, softWrap = false, style = MaterialTheme.typography.labelMedium)
+                        }
                     }
                 },
                 navigationIcon = {
@@ -1071,9 +1077,9 @@ fun NewspapersSearchScreen(
                     TextButton(
                         enabled = !state.refreshingAll,
                         onClick = viewModel::cycleFetchMode,
-                        contentPadding = PaddingValues(horizontal = 6.dp, vertical = 4.dp),
+                        contentPadding = PaddingValues(horizontal = 4.dp, vertical = 0.dp),
                     ) {
-                        Text(state.fetchMode.label, maxLines = 1, softWrap = false, style = MaterialTheme.typography.labelMedium)
+                        Text(state.fetchMode.label.substringBefore(" "), maxLines = 1, softWrap = false, style = MaterialTheme.typography.labelMedium)
                     }
                     if (isWideScreen) {
                         TextButton(onClick = { showAddTopicDialog = true }) {
@@ -1104,7 +1110,7 @@ fun NewspapersSearchScreen(
                             contentDescription = "Refresh feeds",
                         )
                     }
-                    IconButton(onClick = { showNewsSettings = true }, modifier = Modifier.size(38.dp)) {
+                    IconButton(onClick = { showNewsSettings = true }, modifier = Modifier.size(34.dp)) {
                         Icon(
                             imageVector = Icons.Rounded.Settings,
                             contentDescription = "News discovery settings",
@@ -1143,90 +1149,23 @@ fun NewspapersSearchScreen(
             ) {
                 NewsViewModeRow(selected = viewMode, onSelect = { viewMode = it })
                 Spacer(Modifier.height(6.dp))
-                if (!isWideScreen) {
-                    Row(
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        modifier = Modifier.fillMaxWidth(),
-                    ) {
-                        OutlinedButton(
-                            onClick = { showAddTopicDialog = true },
-                            modifier = Modifier.weight(1f),
-                        ) {
-                            Icon(
-                                imageVector = Icons.Rounded.NewLabel,
-                                contentDescription = null,
-                                modifier = Modifier.size(18.dp),
-                            )
-                            Spacer(Modifier.width(4.dp))
-                            Text("Add new subject")
-                        }
-                        OutlinedButton(
-                            onClick = { showAddDialog = true },
-                            modifier = Modifier.weight(1f),
-                        ) {
-                            Icon(
-                                imageVector = Icons.Rounded.Newspaper,
-                                contentDescription = null,
-                                modifier = Modifier.size(18.dp),
-                            )
-                            Spacer(Modifier.width(4.dp))
-                            Text("Add new paper")
-                        }
-                    }
-                    Spacer(modifier = Modifier.height(8.dp))
-                }
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .horizontalScroll(rememberScrollState()),
-                ) {
-                    FilterChip(
-                        selected = selectedPaperId == null &&
-                            selectedTopic == NewsTopicSpec.allTopic &&
-                            selectedRegion == NewsRegion.ALL &&
-                            searchQuery.isBlank(),
-                        onClick = {
-                            selectedPaperId = null
-                            selectedTopic = NewsTopicSpec.allTopic
-                            selectedRegion = NewsRegion.ALL
-                            searchQuery = ""
-                        },
-                        label = { Text("All") },
-                    )
-                    state.newspapers.filter { selectedRegion == NewsRegion.ALL || it.region == selectedRegion }.forEach { paper ->
-                        FilterChip(
-                            selected = selectedPaperId == paper.id,
-                            onClick = {
-                                val nextId = if (selectedPaperId == paper.id) null else paper.id
-                                selectedPaperId = nextId
-                                if (nextId != null) viewModel.requestNewspaperRefresh(nextId)
-                            },
-                            label = { Text(paper.name) },
-                        )
-                    }
-                    Text(
-                        text = "Flip",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-                Spacer(modifier = Modifier.height(4.dp))
-                FlipboardFilterChips(
+                NewsCompactFilterBar(
+                    engine = state.engine,
+                    newspapers = state.newspapers,
                     topics = state.topics,
+                    selectedPaperId = selectedPaperId,
                     selectedRegion = selectedRegion,
-                    onSelectRegion = { region ->
-                        selectedRegion = region
-                        if (selectedPaperId != null && state.newspapers.none { it.id == selectedPaperId && (region == NewsRegion.ALL || it.region == region) }) {
-                            selectedPaperId = null
-                        }
-                        viewModel.requestRegionRefresh(region)
-                    },
                     selectedTopic = selectedTopic,
+                    onSelectEngine = { viewModel.setEngine(it); selectedPaperId = null; selectedTopic = NewsTopicSpec.allTopic },
+                    onSelectPaper = { selectedPaperId = it; if (it != null) viewModel.requestNewspaperRefresh(it) },
+                    onSelectRegion = { r ->
+                        selectedRegion = r
+                        if (selectedPaperId != null && state.newspapers.none { it.id == selectedPaperId && (r == NewsRegion.ALL || it.region == r) }) selectedPaperId = null
+                        viewModel.requestRegionRefresh(r)
+                    },
                     onSelectTopic = { selectedTopic = it },
                 )
-                Spacer(modifier = Modifier.height(4.dp))
+                Spacer(modifier = Modifier.height(6.dp))
                 NewsFlipPager(
                     articles = filteredArticles,
                     feeds = state.newspapers,
@@ -1252,27 +1191,21 @@ fun NewspapersSearchScreen(
                         ) {
                             OutlinedButton(
                                 onClick = { showAddTopicDialog = true },
-                                modifier = Modifier.weight(1f),
+                                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp),
+                                modifier = Modifier.weight(1f).height(36.dp),
                             ) {
-                                Icon(
-                                    imageVector = Icons.Rounded.NewLabel,
-                                    contentDescription = null,
-                                    modifier = Modifier.size(18.dp),
-                                )
+                                Icon(imageVector = Icons.Rounded.NewLabel, contentDescription = null, modifier = Modifier.size(16.dp))
                                 Spacer(Modifier.width(4.dp))
-                                Text("Add new subject")
+                                Text("Add new subject", maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.labelMedium)
                             }
                             OutlinedButton(
                                 onClick = { showAddDialog = true },
-                                modifier = Modifier.weight(1f),
+                                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp),
+                                modifier = Modifier.weight(1f).height(36.dp),
                             ) {
-                                Icon(
-                                    imageVector = Icons.Rounded.Newspaper,
-                                    contentDescription = null,
-                                    modifier = Modifier.size(18.dp),
-                                )
+                                Icon(imageVector = Icons.Rounded.Newspaper, contentDescription = null, modifier = Modifier.size(16.dp))
                                 Spacer(Modifier.width(4.dp))
-                                Text("Add new paper")
+                                Text("Add new paper", maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.labelMedium)
                             }
                         }
                         Spacer(modifier = Modifier.height(8.dp))
@@ -1298,52 +1231,22 @@ fun NewspapersSearchScreen(
                         modifier = Modifier.fillMaxWidth(),
                     )
                     Spacer(modifier = Modifier.height(6.dp))
-                    Row(
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                        modifier = Modifier.horizontalScroll(rememberScrollState()),
-                    ) {
-                        NewsFilterDropdown(
-                            label = "Feeds: ${state.engine.label}",
-                            selected = true,
-                            options = NewsDiscoveryEngine.entries.map { it to it.label },
-                            onSelect = { engine ->
-                                viewModel.setEngine(engine)
-                                selectedPaperId = null
-                                selectedTopic = NewsTopicSpec.allTopic
-                            },
-                        )
-                        if (state.engine == NewsDiscoveryEngine.FEEDS) {
-                            val filteredPapers = state.newspapers.filter { selectedRegion == NewsRegion.ALL || it.region == selectedRegion }
-                            val curPaper = filteredPapers.firstOrNull { it.id == selectedPaperId }?.name ?: "All"
-                            NewsFilterDropdown(
-                                label = "Paper: $curPaper",
-                                selected = selectedPaperId != null,
-                                options = listOf<Pair<String?, String>>(null to "All Papers") + filteredPapers.map { it.id to it.name },
-                                onSelect = { nextId ->
-                                    selectedPaperId = nextId
-                                    if (nextId != null) viewModel.requestNewspaperRefresh(nextId)
-                                },
-                            )
-                        }
-                        NewsFilterDropdown(
-                            label = if (selectedRegion == NewsRegion.ALL) "Region: All" else "Region: ${selectedRegion.label}",
-                            selected = selectedRegion != NewsRegion.ALL,
-                            options = NewsRegion.entries.map { it to it.label },
-                            onSelect = { region ->
-                                selectedRegion = region
-                                if (selectedPaperId != null && state.newspapers.none { it.id == selectedPaperId && (region == NewsRegion.ALL || it.region == region) }) {
-                                    selectedPaperId = null
-                                }
-                                viewModel.requestRegionRefresh(region)
-                            },
-                        )
-                        NewsFilterDropdown(
-                            label = if (selectedTopic == NewsTopicSpec.allTopic) "Topic: All" else "Topic: ${selectedTopic.label}",
-                            selected = selectedTopic != NewsTopicSpec.allTopic,
-                            options = state.topics.map { it to it.label },
-                            onSelect = { selectedTopic = it },
-                        )
-                    }
+                    NewsCompactFilterBar(
+                        engine = state.engine,
+                        newspapers = state.newspapers,
+                        topics = state.topics,
+                        selectedPaperId = selectedPaperId,
+                        selectedRegion = selectedRegion,
+                        selectedTopic = selectedTopic,
+                        onSelectEngine = { viewModel.setEngine(it); selectedPaperId = null; selectedTopic = NewsTopicSpec.allTopic },
+                        onSelectPaper = { selectedPaperId = it; if (it != null) viewModel.requestNewspaperRefresh(it) },
+                        onSelectRegion = { r ->
+                            selectedRegion = r
+                            if (selectedPaperId != null && state.newspapers.none { it.id == selectedPaperId && (r == NewsRegion.ALL || it.region == r) }) selectedPaperId = null
+                            viewModel.requestRegionRefresh(r)
+                        },
+                        onSelectTopic = { selectedTopic = it },
+                    )
                     if (state.engine != NewsDiscoveryEngine.FEEDS) {
                         Spacer(modifier = Modifier.height(6.dp))
                         OutlinedButton(
@@ -2072,8 +1975,8 @@ private fun NewsViewModeRow(
     onSelect: (NewsViewMode) -> Unit,
 ) {
     Row(
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
     ) {
         listOf(
             Triple(NewsViewMode.LIST, "List", Icons.Rounded.List),
@@ -2083,7 +1986,7 @@ private fun NewsViewModeRow(
             FilterChip(
                 selected = selected == mode,
                 onClick = { onSelect(mode) },
-                label = { Text(label) },
+                label = { Text(label, maxLines = 1, softWrap = false) },
                 leadingIcon = {
                     Icon(icon, contentDescription = null, modifier = Modifier.size(16.dp))
                 },
@@ -2207,7 +2110,7 @@ private fun NewsFlipPager(
                 else -> showingOriginal[article.id] = true
             }
         },
-        modifier = Modifier.fillMaxSize(),
+        modifier = modifier.fillMaxSize(),
         cardContent = { article ->
         val translation = translated[article.id]
         val isShowingOriginal = showingOriginal[article.id] ?: false
