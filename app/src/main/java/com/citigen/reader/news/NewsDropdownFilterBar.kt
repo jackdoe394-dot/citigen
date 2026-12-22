@@ -31,17 +31,18 @@ fun <T> NewsFilterDropdown(
             color = bg,
             contentColor = fg,
             border = border,
-            modifier = Modifier.height(32.dp).clip(RoundedCornerShape(8.dp)).clickable { expanded = true },
+            modifier = Modifier.heightIn(min = 32.dp).clip(RoundedCornerShape(8.dp)).clickable { expanded = true },
         ) {
-            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(horizontal = 9.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp)) {
                 Text(
-                    text = "$label ▾",
+                    text = label,
                     style = MaterialTheme.typography.labelSmall,
                     maxLines = 1,
                     softWrap = false,
                     overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.widthIn(max = 104.dp),
+                    modifier = Modifier.widthIn(max = 96.dp),
                 )
+                Text(text = " ▾", style = MaterialTheme.typography.labelSmall, maxLines = 1, softWrap = false)
             }
         }
         DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {

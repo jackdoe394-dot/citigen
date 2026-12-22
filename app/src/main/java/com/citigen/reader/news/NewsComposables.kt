@@ -1,4 +1,7 @@
 package com.citigen.reader.news
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.material.icons.rounded.RssFeed
 
 import androidx.compose.material3.ButtonDefaults
 
@@ -459,9 +462,15 @@ fun AddNewspaperDialog(
                             )
                         }
                     },
+                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
                     modifier = Modifier.fillMaxWidth(),
                 ) {
-                    Text(if (checking) "Checking feed paths…" else "Check")
+                    Text(
+                        if (checking) "Checking feed paths…" else "Check",
+                        maxLines = 1,
+                        softWrap = false,
+                        overflow = TextOverflow.Ellipsis,
+                    )
                 }
                 checkResult?.let { result ->
                     Text(
@@ -955,9 +964,15 @@ fun NewsDiscoverySettingsDialog(
                 )
                 OutlinedButton(
                     onClick = { viewModel.renewWebSub() },
+                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
                     modifier = Modifier.fillMaxWidth(),
                 ) {
-                    Text("Renew WebSub subscriptions")
+                    Text(
+                        "Renew WebSub subscriptions",
+                        maxLines = 1,
+                        softWrap = false,
+                        overflow = TextOverflow.Ellipsis,
+                    )
                 }
             }
         },
@@ -986,6 +1001,7 @@ fun NewspapersSearchScreen(
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val snackbarHostState = remember { SnackbarHostState() }
     var searchQuery by remember { mutableStateOf("") }
+    var showFailingOnly by remember { mutableStateOf(false) }
     var selectedRegion by remember { mutableStateOf(NewsRegion.ALL) }
     var selectedTopic by remember { mutableStateOf(NewsTopicSpec.allTopic) }
     var selectedPaperId by remember { mutableStateOf<String?>(null) }
@@ -997,6 +1013,7 @@ fun NewspapersSearchScreen(
      *  story for that topic while keeping feed diagnostics visible. */
     var topicDetail by remember { mutableStateOf<NewsTopicSpec?>(null) }
     var showAddDialog by remember { mutableStateOf(false) }
+    var showDiscoverDialog by remember { mutableStateOf(false) }
     var showAddTopicDialog by remember { mutableStateOf(false) }
     var showNewsSettings by remember { mutableStateOf(false) }
 
@@ -1053,15 +1070,21 @@ fun NewspapersSearchScreen(
                 title = {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         Text("Newspapers", style = MaterialTheme.typography.titleSmall, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
-                        OutlinedButton(
-                            onClick = { viewMode = if (viewMode == NewsViewMode.FLIP) NewsViewMode.LIST else NewsViewMode.FLIP },
-                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp),
-                            modifier = Modifier.height(32.dp),
-                            colors = if (viewMode == NewsViewMode.FLIP) ButtonDefaults.outlinedButtonColors(containerColor = MaterialTheme.colorScheme.primaryContainer, contentColor = MaterialTheme.colorScheme.onPrimaryContainer) else ButtonDefaults.outlinedButtonColors(),
+                        val flipOn = viewMode == NewsViewMode.FLIP
+                        Surface(
+                            shape = RoundedCornerShape(8.dp),
+                            color = if (flipOn) MaterialTheme.colorScheme.primaryContainer else Color.Transparent,
+                            contentColor = if (flipOn) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface,
+                            border = BorderStroke(1.dp, if (flipOn) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant),
+                            modifier = Modifier.heightIn(min = 30.dp).clip(RoundedCornerShape(8.dp)).clickable {
+                                viewMode = if (flipOn) NewsViewMode.LIST else NewsViewMode.FLIP
+                            },
                         ) {
-                            Icon(Icons.Rounded.AutoStories, contentDescription = "Flip view", modifier = Modifier.size(14.dp))
-                            Spacer(Modifier.width(3.dp))
-                            Text("Flip", maxLines = 1, softWrap = false, style = MaterialTheme.typography.labelMedium)
+                            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(horizontal = 7.dp, vertical = 4.dp)) {
+                                Icon(Icons.Rounded.AutoStories, contentDescription = "Flip view", modifier = Modifier.size(13.dp))
+                                Spacer(Modifier.width(3.dp))
+                                Text("Flip", maxLines = 1, softWrap = false, style = MaterialTheme.typography.labelSmall)
+                            }
                         }
                     }
                 },
@@ -1074,12 +1097,15 @@ fun NewspapersSearchScreen(
                     }
                 },
                 actions = {
-                    TextButton(
-                        enabled = !state.refreshingAll,
-                        onClick = viewModel::cycleFetchMode,
-                        contentPadding = PaddingValues(horizontal = 4.dp, vertical = 0.dp),
+                    Surface(
+                        shape = RoundedCornerShape(8.dp),
+                        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = if (!state.refreshingAll) 0.55f else 0.25f),
+                        modifier = Modifier.heightIn(min = 30.dp).clip(RoundedCornerShape(8.dp))
+                            .clickable(enabled = !state.refreshingAll) { viewModel.cycleFetchMode() },
                     ) {
-                        Text(state.fetchMode.label.substringBefore(" "), maxLines = 1, softWrap = false, style = MaterialTheme.typography.labelMedium)
+                        Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(horizontal = 7.dp, vertical = 4.dp)) {
+                            Text(state.fetchMode.label.substringBefore(" "), maxLines = 1, softWrap = false, style = MaterialTheme.typography.labelSmall)
+                        }
                     }
                     if (isWideScreen) {
                         TextButton(onClick = { showAddTopicDialog = true }) {
@@ -1100,17 +1126,23 @@ fun NewspapersSearchScreen(
                             Spacer(Modifier.width(4.dp))
                             Text("Add new paper")
                         }
+                        TextButton(onClick = { showDiscoverDialog = true }) {
+                            Icon(Icons.Rounded.RssFeed, contentDescription = "Discover feeds", modifier = Modifier.size(18.dp))
+                            Spacer(Modifier.width(4.dp))
+                            Text("Discover")
+                        }
                     }
                     IconButton(
                         enabled = !state.refreshingAll,
                         onClick = { viewModel.refreshAll() },
+                        modifier = Modifier.size(38.dp),
                     ) {
                         Icon(
                             imageVector = Icons.Rounded.Refresh,
                             contentDescription = "Refresh feeds",
                         )
                     }
-                    IconButton(onClick = { showNewsSettings = true }, modifier = Modifier.size(34.dp)) {
+                    IconButton(onClick = { showNewsSettings = true }, modifier = Modifier.size(38.dp)) {
                         Icon(
                             imageVector = Icons.Rounded.Settings,
                             contentDescription = "News discovery settings",
@@ -1186,26 +1218,35 @@ fun NewspapersSearchScreen(
                     NewsViewModeRow(selected = viewMode, onSelect = { viewMode = it })
                     if (!isWideScreen) {
                         Row(
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
                             modifier = Modifier.fillMaxWidth(),
                         ) {
                             OutlinedButton(
                                 onClick = { showAddTopicDialog = true },
-                                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp),
-                                modifier = Modifier.weight(1f).height(36.dp),
+                                contentPadding = PaddingValues(horizontal = 6.dp, vertical = 4.dp),
+                                modifier = Modifier.weight(1f).heightIn(min = 36.dp),
                             ) {
-                                Icon(imageVector = Icons.Rounded.NewLabel, contentDescription = null, modifier = Modifier.size(16.dp))
-                                Spacer(Modifier.width(4.dp))
-                                Text("Add new subject", maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.labelMedium)
+                                Icon(Icons.Rounded.NewLabel, null, modifier = Modifier.size(16.dp))
+                                Spacer(Modifier.width(3.dp))
+                                Text("Subject", maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.labelMedium)
                             }
                             OutlinedButton(
                                 onClick = { showAddDialog = true },
-                                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp),
-                                modifier = Modifier.weight(1f).height(36.dp),
+                                contentPadding = PaddingValues(horizontal = 6.dp, vertical = 4.dp),
+                                modifier = Modifier.weight(0.92f).heightIn(min = 36.dp),
                             ) {
-                                Icon(imageVector = Icons.Rounded.Newspaper, contentDescription = null, modifier = Modifier.size(16.dp))
-                                Spacer(Modifier.width(4.dp))
-                                Text("Add new paper", maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.labelMedium)
+                                Icon(Icons.Rounded.Newspaper, null, modifier = Modifier.size(16.dp))
+                                Spacer(Modifier.width(3.dp))
+                                Text("Paper", maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.labelMedium)
+                            }
+                            OutlinedButton(
+                                onClick = { showDiscoverDialog = true },
+                                contentPadding = PaddingValues(horizontal = 6.dp, vertical = 4.dp),
+                                modifier = Modifier.weight(1.08f).heightIn(min = 36.dp),
+                            ) {
+                                Icon(Icons.Rounded.RssFeed, null, modifier = Modifier.size(16.dp))
+                                Spacer(Modifier.width(3.dp))
+                                Text("Discover", maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.labelMedium)
                             }
                         }
                         Spacer(modifier = Modifier.height(8.dp))
@@ -1226,7 +1267,7 @@ fun NewspapersSearchScreen(
                                 }
                             }
                         },
-                        label = { Text("Search headlines, topics or papers...") },
+                        label = { Text("Search headlines, papers…", maxLines = 1, overflow = TextOverflow.Ellipsis) },
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth(),
                     )
@@ -1247,6 +1288,40 @@ fun NewspapersSearchScreen(
                         },
                         onSelectTopic = { selectedTopic = it },
                     )
+                    val failingTotal = state.newspapers.count { it.consecutiveFailures > 0 }
+                    if (failingTotal > 0 || showFailingOnly) {
+                        Spacer(modifier = Modifier.height(6.dp))
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            modifier = Modifier.fillMaxWidth(),
+                        ) {
+                            Surface(
+                                onClick = { showFailingOnly = !showFailingOnly },
+                                shape = RoundedCornerShape(8.dp),
+                                color = if (showFailingOnly) MaterialTheme.colorScheme.errorContainer else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f),
+                                border = BorderStroke(1.dp, if (showFailingOnly) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.outlineVariant),
+                                modifier = Modifier.height(32.dp),
+                            ) {
+                                Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(horizontal = 10.dp)) {
+                                    Text("Failing ($failingTotal)", style = MaterialTheme.typography.labelMedium, color = if (showFailingOnly) MaterialTheme.colorScheme.onErrorContainer else MaterialTheme.colorScheme.onSurface, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
+                                }
+                            }
+                            if (showFailingOnly && failingTotal > 0) {
+                                Surface(
+                                    onClick = { viewModel.retryFailingFeeds() },
+                                    shape = RoundedCornerShape(8.dp),
+                                    color = MaterialTheme.colorScheme.primaryContainer,
+                                    modifier = Modifier.height(32.dp),
+                                ) {
+                                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp), modifier = Modifier.padding(horizontal = 10.dp)) {
+                                        Icon(Icons.Rounded.Refresh, contentDescription = null, tint = MaterialTheme.colorScheme.onPrimaryContainer, modifier = Modifier.size(15.dp))
+                                        Text("Retry all", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onPrimaryContainer, maxLines = 1, softWrap = false)
+                                    }
+                                }
+                            }
+                        }
+                    }
                     if (state.engine != NewsDiscoveryEngine.FEEDS) {
                         Spacer(modifier = Modifier.height(6.dp))
                         OutlinedButton(
@@ -1285,7 +1360,39 @@ fun NewspapersSearchScreen(
                     Spacer(modifier = Modifier.height(8.dp))
                 }
 
-                if (viewMode == NewsViewMode.MAGAZINE && selectedPaperId == null) {
+                if (showFailingOnly) {
+                    val q = searchQuery.trim()
+                    val failingRows = state.newspapers
+                        .filter {
+                            it.consecutiveFailures > 0 &&
+                                (selectedRegion == NewsRegion.ALL || it.region == selectedRegion) &&
+                                (q.isEmpty() || it.name.contains(q, true) || it.feedUrl.contains(q, true))
+                        }
+                        .sortedByDescending { it.consecutiveFailures }
+                    if (failingRows.isEmpty()) {
+                        item(key = "news_failing_empty") {
+                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Text(
+                                    text = if (state.newspapers.none { it.consecutiveFailures > 0 }) "All feeds are healthy." else "No failing feeds match the current filter.",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.weight(1f),
+                                )
+                                TextButton(onClick = { showFailingOnly = false }) { Text("Show news", maxLines = 1, softWrap = false) }
+                            }
+                        }
+                    } else {
+                        items(items = failingRows, key = { "fail_${it.id}" }) { paper ->
+                            NewspaperSourceRow(
+                                paper = paper,
+                                canRemove = paper.isUserAdded,
+                                onCheck = { viewModel.checkNewspaper(paper) },
+                                onRetry = { viewModel.retryFailingFeeds(setOf(paper.id), paper.name) },
+                                onRemove = { viewModel.removeNewspaper(paper.id, paper.name) },
+                            )
+                        }
+                    }
+                } else if (viewMode == NewsViewMode.MAGAZINE && selectedPaperId == null) {
                     if (magazineSections.isEmpty()) {
                         item(key = "news_magazines_empty") {
                             Text(
@@ -1329,6 +1436,13 @@ fun NewspapersSearchScreen(
             }
         }
 
+        if (showDiscoverDialog) {
+            DiscoverFeedsDialog(
+                existingFeeds = state.newspapers,
+                onImportFeeds = { feeds -> viewModel.importNewspapers(feeds) },
+                onDismiss = { showDiscoverDialog = false },
+            )
+        }
         if (showAddDialog) {
             AddNewspaperDialog(
                 onDismiss = { showAddDialog = false },
@@ -1375,42 +1489,51 @@ private fun NewspaperSourceRow(
     canRemove: Boolean,
     onCheck: () -> Unit,
     onRemove: () -> Unit,
+    onRetry: (() -> Unit)? = null,
 ) {
     Card(
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.44f),
-        ),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.44f)),
         elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
         modifier = Modifier.fillMaxWidth(),
     ) {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
-        ) {
-            Column(modifier = Modifier.weight(1f)) {
-                Text(text = paper.name, style = MaterialTheme.typography.titleSmall)
-                Text(
-                    text = listOfNotNull(
-                        paper.perspectiveTag.takeIf { it.isNotBlank() },
-                        paper.region.label,
-                        paper.topicLabel,
-                        paper.feedUrl,
-                    ).joinToString(" · "),
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
+        Column(modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
+                Text(text = paper.name, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                if (paper.consecutiveFailures >= 1) {
+                    val paused = paper.consecutiveFailures >= 3
+                    val badge = when {
+                        paper.lastErrorCode > 0 -> "${paper.lastErrorCode} · ${paper.consecutiveFailures}x"
+                        paper.lastErrorCode == -1 -> "Bad XML · ${paper.consecutiveFailures}x"
+                        paused -> "Dead · ${paper.consecutiveFailures}x"
+                        else -> "Err · ${paper.consecutiveFailures}x"
+                    }
+                    Surface(shape = RoundedCornerShape(6.dp), color = if (paused) MaterialTheme.colorScheme.errorContainer else MaterialTheme.colorScheme.tertiaryContainer) {
+                        Text(badge, style = MaterialTheme.typography.labelSmall, color = if (paused) MaterialTheme.colorScheme.onErrorContainer else MaterialTheme.colorScheme.onTertiaryContainer, maxLines = 1, softWrap = false, modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp))
+                    }
+                }
             }
-            OutlinedButton(onClick = onCheck) {
-                Text("Check")
-            }
-            if (canRemove) {
-                IconButton(onClick = onRemove) {
-                    Icon(
-                        imageVector = Icons.Rounded.Delete,
-                        contentDescription = "Remove newspaper",
-                    )
+            Text(
+                text = listOfNotNull(paper.perspectiveTag.takeIf { it.isNotBlank() }, paper.region.label, paper.topicLabel, paper.feedUrl).joinToString(" · "),
+                style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis,
+            )
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.End), modifier = Modifier.fillMaxWidth()) {
+                if (onRetry != null && paper.consecutiveFailures > 0) {
+                    Surface(onClick = onRetry, shape = RoundedCornerShape(8.dp), color = MaterialTheme.colorScheme.primaryContainer, modifier = Modifier.heightIn(min = 30.dp)) {
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp), modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)) {
+                            Icon(Icons.Rounded.Refresh, contentDescription = null, tint = MaterialTheme.colorScheme.onPrimaryContainer, modifier = Modifier.size(14.dp))
+                            Text("Retry", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onPrimaryContainer, maxLines = 1, softWrap = false)
+                        }
+                    }
+                }
+                Surface(onClick = onCheck, shape = RoundedCornerShape(8.dp), border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant), color = MaterialTheme.colorScheme.surface, modifier = Modifier.heightIn(min = 30.dp)) {
+                    Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)) {
+                        Text("Check", style = MaterialTheme.typography.labelSmall, maxLines = 1, softWrap = false)
+                    }
+                }
+                if (canRemove) {
+                    IconButton(onClick = onRemove, modifier = Modifier.size(32.dp)) {
+                        Icon(Icons.Rounded.Delete, contentDescription = "Remove newspaper", modifier = Modifier.size(18.dp))
+                    }
                 }
             }
         }
