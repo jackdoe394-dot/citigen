@@ -173,6 +173,10 @@ data class NewspaperFeed(
     val webSubHub: String? = null,
     /** Ground-News-style publisher context, e.g. "UK · Public". */
     val perspectiveTag: String = "",
+    val consecutiveFailures: Int = 0,
+    val lastSuccessMs: Long = 0L,
+    val lastFailureMs: Long = 0L,
+    val lastErrorCode: Int = 0,
 )
 
 @Serializable

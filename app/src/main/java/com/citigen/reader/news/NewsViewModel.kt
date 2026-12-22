@@ -325,6 +325,34 @@ class NewsViewModel(
         }
     }
 
+    suspend fun importNewspapers(feeds: List<NewspaperFeed>): Result<Int> {
+        return repository.addNewspapers(feeds).map { added ->
+            if (added.isNotEmpty()) {
+                _messages.emit("Added ${added.size} feed${if (added.size == 1) "" else "s"}")
+                viewModelScope.launch { repository.refreshArticles(added) }
+            } else {
+                _messages.emit("All selected feeds are already added")
+            }
+            added.size
+        }
+    }
+
+    fun retryFailingFeeds(paperIds: Set<String>? = null, label: String? = null) {
+        viewModelScope.launch {
+            repository.resetFeedHealthAndRetry(paperIds).fold(
+                onSuccess = { (total, recovered) ->
+                    val msg = when {
+                        total == 0 -> "No failing feeds to retry"
+                        label != null -> if (recovered > 0) "$label is healthy" else "$label still failing"
+                        else -> "Retried $total: $recovered recovered, ${total - recovered} still failing"
+                    }
+                    _messages.emit(msg)
+                },
+                onFailure = { _messages.emit(it.message ?: "Retry failed") },
+            )
+        }
+    }
+
     fun addNewspaper(
         name: String,
         url: String,

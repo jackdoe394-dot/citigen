@@ -32,9 +32,14 @@ import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.TimeUnit
 
 /** A feed result that either replaces its cached stories or keeps them intact. */
+private const val FAST_SKIP_FAILURE_THRESHOLD = 3
+private const val FAST_SKIP_COOLDOWN_MS = 24L * 60L * 60L * 1000L
+
 private data class FeedFetchOutcome(
     val articles: List<NewsArticleItem>,
     val refreshed: Boolean,
+    val healthSuccess: Boolean? = null,
+    val errorCode: Int = 0,
 )
 
 class NewspaperRepository(context: Context) {
@@ -368,6 +373,30 @@ class NewspaperRepository(context: Context) {
         }
     }
 
+    suspend fun addNewspapers(feeds: List<NewspaperFeed>): Result<List<NewspaperFeed>> = withContext(Dispatchers.IO) {
+        runCatching {
+            val current = _newspapers.value
+            val existing = current.mapTo(HashSet()) { GlobalNewsFeedCatalog.normalizeRssUrl(it.feedUrl) }
+            val added = mutableListOf<NewspaperFeed>()
+            for (raw in feeds) {
+                val url = normalizeHttpUrl(raw.feedUrl) ?: continue
+                val key = GlobalNewsFeedCatalog.normalizeRssUrl(url)
+                if (!existing.add(key)) continue
+                added += raw.copy(
+                    feedUrl = url,
+                    siteUrl = raw.siteUrl?.let { normalizeHttpUrl(it) },
+                    isUserAdded = true,
+                ).withPerspective()
+            }
+            if (added.isNotEmpty()) {
+                val updated = current + added
+                _newspapers.value = updated
+                writeFeeds(updated)
+            }
+            added
+        }
+    }
+
     suspend fun removeNewspaper(id: String) = withContext(Dispatchers.IO) {
         val updated = _newspapers.value.filterNot { it.id == id }
         _newspapers.value = updated
@@ -382,6 +411,11 @@ class NewspaperRepository(context: Context) {
     ): Result<List<NewsArticleItem>> = withContext(Dispatchers.IO) {
         if (targetFeeds.isEmpty()) return@withContext Result.success(_articles.value)
         runCatching {
+            val now = System.currentTimeMillis()
+            val toFetch = if (_fetchMode.value == NewsFetchMode.FAST && targetFeeds.size > 1) {
+                targetFeeds.filterNot { shouldSkipInFastFetch(it, now) }
+            } else targetFeeds
+            if (toFetch.isEmpty()) return@runCatching NewsFreshnessRanker.rankArticles(_articles.value)
             // Fetch more feeds at once; each request is still bounded by the
             // OkHttp timeouts, so slow feeds cannot hold up the whole magazine.
             val limiter = Semaphore(
@@ -392,7 +426,7 @@ class NewspaperRepository(context: Context) {
                 },
             )
             val fetched = coroutineScope {
-                targetFeeds.map { feed ->
+                toFetch.map { feed ->
                     async {
                         limiter.withPermit {
                             try {
@@ -400,14 +434,18 @@ class NewspaperRepository(context: Context) {
                             } catch (cancellation: CancellationException) {
                                 throw cancellation
                             } catch (_: Exception) {
-                                FeedFetchOutcome(emptyList(), refreshed = false)
+                                FeedFetchOutcome(emptyList(), refreshed = false, healthSuccess = false, errorCode = 0)
                             }
                         }
                     }
                 }.awaitAll()
             }
-            val refreshedIds = fetched.mapIndexedNotNull { index, outcome ->
-                if (outcome.refreshed) targetFeeds[index].id else null
+            val healthById = buildMap {
+                fetched.forEachIndexed { i, out -> if (out.healthSuccess != null) put(toFetch[i].id, out) }
+            }
+            if (healthById.isNotEmpty()) applyFeedHealthBatch(healthById, now)
+            val refreshedIds = fetched.mapIndexedNotNull { i, out ->
+                if (out.refreshed) toFetch[i].id else null
             }.toSet()
             val incoming = fetched.flatMap { it.articles }
             if (refreshedIds.isEmpty()) {
@@ -422,6 +460,49 @@ class NewspaperRepository(context: Context) {
             writeArticles(merged)
             merged
         }
+    }
+
+    private fun shouldSkipInFastFetch(feed: NewspaperFeed, now: Long): Boolean =
+        feed.consecutiveFailures >= FAST_SKIP_FAILURE_THRESHOLD &&
+            feed.lastFailureMs > 0L && (now - feed.lastFailureMs) < FAST_SKIP_COOLDOWN_MS
+
+    private fun applyFeedHealthBatch(outcomes: Map<String, FeedFetchOutcome>, now: Long) {
+        var changed = false
+        val updated = _newspapers.value.map { feed ->
+            val out = outcomes[feed.id] ?: return@map feed
+            val next = if (out.healthSuccess == true) {
+                feed.copy(consecutiveFailures = 0, lastSuccessMs = now, lastErrorCode = 0)
+            } else {
+                feed.copy(consecutiveFailures = (feed.consecutiveFailures + 1).coerceAtMost(99), lastFailureMs = now, lastErrorCode = out.errorCode)
+            }
+            if (next != feed) changed = true
+            next
+        }
+        if (changed) { _newspapers.value = updated; writeFeeds(updated) }
+    }
+
+    suspend fun resetFeedHealthAndRetry(
+        paperIds: Set<String>? = null,
+    ): Result<Pair<Int, Int>> = withContext(Dispatchers.IO) {
+        val current = _newspapers.value
+        val targetIds = paperIds
+            ?: current.filter { it.consecutiveFailures > 0 }.mapTo(HashSet()) { it.id }
+        if (targetIds.isEmpty()) return@withContext Result.success(0 to 0)
+        var changed = false
+        val reset = current.map { feed ->
+            if (feed.id in targetIds &&
+                (feed.consecutiveFailures > 0 || feed.lastFailureMs > 0L || feed.lastErrorCode != 0)
+            ) {
+                changed = true
+                feed.copy(consecutiveFailures = 0, lastFailureMs = 0L, lastErrorCode = 0)
+            } else feed
+        }
+        if (changed) { _newspapers.value = reset; writeFeeds(reset) }
+        val targets = reset.filter { it.id in targetIds }
+        refreshArticles(targets).getOrElse { return@withContext Result.failure(it) }
+        val after = _newspapers.value.associateBy { it.id }
+        val recovered = targetIds.count { id -> after[id]?.consecutiveFailures == 0 }
+        Result.success(targets.size to recovered)
     }
 
     suspend fun refreshArticlesForNewspaper(paperId: String): Result<List<NewsArticleItem>> {
@@ -1021,15 +1102,15 @@ class NewspaperRepository(context: Context) {
             throw cancellation
         } catch (_: Exception) {
             null
-        } ?: return FeedFetchOutcome(emptyList(), refreshed = false)
+        } ?: return FeedFetchOutcome(emptyList(), refreshed = false, healthSuccess = false, errorCode = 0)
 
         if (conditional.notModified) {
             registerWebSub(feed, conditional.linkHeaders, "")
             patchFeed(feed.id) { copy(lastFetchedAt = System.currentTimeMillis()) }
-            return FeedFetchOutcome(emptyList(), refreshed = false)
+            return FeedFetchOutcome(emptyList(), refreshed = false, healthSuccess = true, errorCode = 0)
         }
         if (!conditional.successful) {
-            return FeedFetchOutcome(emptyList(), refreshed = false)
+            return FeedFetchOutcome(emptyList(), refreshed = false, healthSuccess = false, errorCode = conditional.statusCode)
         }
 
         var body = conditional.body.orEmpty()
@@ -1044,9 +1125,9 @@ class NewspaperRepository(context: Context) {
                 throw cancellation
             } catch (_: Exception) {
                 null
-            } ?: return FeedFetchOutcome(emptyList(), refreshed = false)
+            } ?: return FeedFetchOutcome(emptyList(), refreshed = false, healthSuccess = false, errorCode = -1)
             if (resolved.equals(resolvedFeed.feedUrl, ignoreCase = true)) {
-                return FeedFetchOutcome(emptyList(), refreshed = false)
+                return FeedFetchOutcome(emptyList(), refreshed = false, healthSuccess = false, errorCode = -1)
             }
             body = try {
                 httpGet(resolved, feedByteLimit())
@@ -1054,9 +1135,9 @@ class NewspaperRepository(context: Context) {
                 throw cancellation
             } catch (_: Exception) {
                 null
-            } ?: return FeedFetchOutcome(emptyList(), refreshed = false)
+            } ?: return FeedFetchOutcome(emptyList(), refreshed = false, healthSuccess = false, errorCode = 0)
             resolvedFeed = feed.copy(feedUrl = resolved)
-            format = detectFeedFormat(body) ?: return FeedFetchOutcome(emptyList(), refreshed = false)
+            format = detectFeedFormat(body) ?: return FeedFetchOutcome(emptyList(), refreshed = false, healthSuccess = false, errorCode = -1)
         }
 
         val items = when (format) {
@@ -1085,7 +1166,7 @@ class NewspaperRepository(context: Context) {
         } else {
             patchFeed(feed.id) { copy(lastFetchedAt = System.currentTimeMillis()) }
         }
-        return FeedFetchOutcome(items.orEmpty(), refreshed)
+        return FeedFetchOutcome(items.orEmpty(), refreshed, healthSuccess = true, errorCode = 0)
     }
 
     /** Minimal pull parser for RSS 2.0, Atom, RDF and MediaRSS extensions. */
