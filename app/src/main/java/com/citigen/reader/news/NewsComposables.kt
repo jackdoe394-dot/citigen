@@ -1048,7 +1048,17 @@ fun NewspapersSearchScreen(
                 handleNewsBack()
             }
             TopAppBar(
-                title = { Text("Newspapers") },
+                title = {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Text("Newspapers", style = MaterialTheme.typography.titleMedium, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
+                        FilterChip(
+                            selected = viewMode == NewsViewMode.FLIP,
+                            onClick = { viewMode = if (viewMode == NewsViewMode.FLIP) NewsViewMode.LIST else NewsViewMode.FLIP },
+                            label = { Text("Flip", maxLines = 1, softWrap = false, style = MaterialTheme.typography.labelMedium) },
+                            leadingIcon = { Icon(Icons.Rounded.AutoStories, contentDescription = "Flip view", modifier = Modifier.size(16.dp)) },
+                        )
+                    }
+                },
                 navigationIcon = {
                     IconButton(onClick = handleNewsBack) {
                         Icon(
@@ -1061,8 +1071,9 @@ fun NewspapersSearchScreen(
                     TextButton(
                         enabled = !state.refreshingAll,
                         onClick = viewModel::cycleFetchMode,
+                        contentPadding = PaddingValues(horizontal = 6.dp, vertical = 4.dp),
                     ) {
-                        Text(state.fetchMode.label)
+                        Text(state.fetchMode.label, maxLines = 1, softWrap = false, style = MaterialTheme.typography.labelMedium)
                     }
                     if (isWideScreen) {
                         TextButton(onClick = { showAddTopicDialog = true }) {
@@ -1093,7 +1104,7 @@ fun NewspapersSearchScreen(
                             contentDescription = "Refresh feeds",
                         )
                     }
-                    IconButton(onClick = { showNewsSettings = true }) {
+                    IconButton(onClick = { showNewsSettings = true }, modifier = Modifier.size(38.dp)) {
                         Icon(
                             imageVector = Icons.Rounded.Settings,
                             contentDescription = "News discovery settings",
@@ -2073,7 +2084,6 @@ private fun NewsViewModeRow(
         modifier = Modifier.fillMaxWidth(),
     ) {
         listOf(
-            Triple(NewsViewMode.FLIP, "Flip", Icons.Rounded.AutoStories),
             Triple(NewsViewMode.LIST, "List", Icons.Rounded.List),
             Triple(NewsViewMode.MAGAZINE, "Grid", Icons.Rounded.GridView),
         ).forEach { (mode, label, icon) ->

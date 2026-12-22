@@ -6,6 +6,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -158,7 +159,7 @@ fun ArtWallpaperSection(viewModel: ArtWallpaperViewModel) {
         ) {
             Icon(Icons.Filled.Refresh, contentDescription = null, modifier = Modifier.size(18.dp))
             Spacer(Modifier.width(6.dp))
-            Text("Sync Arkivism (20)")
+            Text("Sync Arkivism", maxLines = 1, softWrap = false)
         }
         OutlinedButton(
             onClick = { viewModel.shuffleRotation() },
@@ -423,13 +424,14 @@ private fun ActiveArtworkCard(
             }
             Spacer(Modifier.height(12.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedButton(onClick = onDetails, modifier = Modifier.weight(1f)) {
-                    Text("Details")
+                OutlinedButton(onClick = onDetails, modifier = Modifier.weight(1f), contentPadding = PaddingValues(horizontal = 8.dp, vertical = 8.dp)) {
+                    Text("Details", maxLines = 1, softWrap = false)
                 }
                 OutlinedButton(
                     onClick = onToggleFavorite,
                     enabled = !isBusy,
                     modifier = Modifier.weight(1f),
+                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 8.dp),
                 ) {
                     Icon(
                         imageVector = if (isFavorite) Icons.Filled.Bookmark else Icons.Outlined.BookmarkBorder,
@@ -437,10 +439,10 @@ private fun ActiveArtworkCard(
                         modifier = Modifier.size(18.dp),
                     )
                     Spacer(Modifier.width(4.dp))
-                    Text(if (isFavorite) "Saved" else "Save")
+                    Text(if (isFavorite) "Saved" else "Save", maxLines = 1, softWrap = false)
                 }
-                OutlinedButton(onClick = onGallery, modifier = Modifier.weight(1f)) {
-                    Text("Gallery")
+                OutlinedButton(onClick = onGallery, modifier = Modifier.weight(1f), contentPadding = PaddingValues(horizontal = 8.dp, vertical = 8.dp)) {
+                    Text("Gallery", maxLines = 1, softWrap = false)
                 }
             }
             Spacer(Modifier.height(8.dp))
@@ -607,10 +609,10 @@ private fun ArtworkDetailsSheet(
                         modifier = Modifier.size(18.dp),
                     )
                     Spacer(Modifier.width(4.dp))
-                    Text(if (isFavorite) "Saved" else "Save")
+                    Text(if (isFavorite) "Saved" else "Save", maxLines = 1, softWrap = false)
                 }
                 OutlinedButton(onClick = onOpenGallery, modifier = Modifier.weight(1f)) {
-                    Text("Gallery")
+                    Text("Gallery", maxLines = 1, softWrap = false)
                 }
             }
             Spacer(Modifier.height(8.dp))

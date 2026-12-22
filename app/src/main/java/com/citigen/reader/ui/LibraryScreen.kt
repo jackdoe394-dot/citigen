@@ -140,6 +140,7 @@ fun LibraryScreen(
                 title = {
                     Text(
                         text = if (libraryLayout == LibraryLayout.BOOKCASE) "My bookshelf" else "My library",
+                        style = MaterialTheme.typography.titleMedium,
                         maxLines = 1,
                         softWrap = false,
                         overflow = TextOverflow.Ellipsis,
@@ -149,6 +150,7 @@ fun LibraryScreen(
                     TextButton(
                         onClick = onScanDevice,
                         enabled = !isScanningDevice,
+                        contentPadding = PaddingValues(horizontal = 6.dp, vertical = 4.dp),
                     ) {
                         Icon(
                             imageVector = Icons.Filled.FolderOpen,
@@ -165,6 +167,7 @@ fun LibraryScreen(
                     TextButton(
                         onClick = { picker.launch(arrayOf("*/*")) },
                         enabled = !state.isImporting,
+                        contentPadding = PaddingValues(horizontal = 6.dp, vertical = 4.dp),
                     ) {
                         Icon(
                             imageVector = Icons.Filled.Add,
@@ -178,14 +181,14 @@ fun LibraryScreen(
                             softWrap = false,
                         )
                     }
-                    IconButton(onClick = onOpenNotebook) {
+                    IconButton(onClick = onOpenNotebook, modifier = Modifier.size(38.dp)) {
                         Icon(
                             imageVector = Icons.AutoMirrored.Filled.StickyNote2,
                             contentDescription = "Notebook",
                             tint = Color(0xFFFBBF24),
                         )
                     }
-                    IconButton(onClick = onSearchEverything) {
+                    IconButton(onClick = onSearchEverything, modifier = Modifier.size(38.dp)) {
                         Icon(Icons.Filled.Search, contentDescription = "Search everything")
                     }
                 },

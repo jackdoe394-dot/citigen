@@ -1,4 +1,10 @@
 package com.citigen.reader.ui
+
+import androidx.compose.foundation.layout.FlowRowScope
+
+import androidx.compose.foundation.layout.FlowRow
+
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import com.citigen.reader.viewmodel.AiSettingsViewModel
 import com.citigen.reader.ui.settings.AiSettingsCard
 import com.citigen.reader.data.repository.AiSettingsStore
@@ -614,7 +620,7 @@ fun SettingsScreen(
                         color = Color(0xFFD8E0EA),
                     )
                     Spacer(Modifier.height(8.dp))
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    SettingsWrappingRow {
                         Button(onClick = { fontPicker.launch(arrayOf("*/*")) }) {
                             Text("Add font from device")
                         }
@@ -656,7 +662,7 @@ fun SettingsScreen(
                         color = Color(0xFFD8E0EA),
                     )
                     Spacer(Modifier.height(12.dp))
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    SettingsWrappingRow {
                         Button(onClick = onDictionaries) {
                             Text("Offline dictionaries")
                         }
@@ -2290,4 +2296,10 @@ private fun ApiKeyField(
         },
     )
     Spacer(Modifier.height(8.dp))
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun SettingsWrappingRow(content: @Composable FlowRowScope.() -> Unit) {
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp), content = content)
 }
