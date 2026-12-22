@@ -3,93 +3,725 @@
   "generated_at": "2026-12-13T13:28:23.325343+00:00",
   "total_feeds": 88,
   "feeds": [
-    {"region": "USA", "language": "English", "publication": "The New York Times", "scope": "Home Page", "free_to_read": false, "rss_url": "https://rss.nytimes.com/services/xml/rss/nyt/HomePage.xml", "html_url": "https://www.nytimes.com"},
-    {"region": "USA", "language": "English", "publication": "The New York Times", "scope": "U.S. News", "free_to_read": false, "rss_url": "https://rss.nytimes.com/services/xml/rss/nyt/US.xml", "html_url": "https://www.nytimes.com/section/us"},
-    {"region": "USA", "language": "English", "publication": "The Wall Street Journal", "scope": "World News", "free_to_read": false, "rss_url": "https://feeds.content.dowjones.io/public/rss/RSSWorldNews", "html_url": "https://www.wsj.com"},
-    {"region": "USA", "language": "English", "publication": "The Wall Street Journal", "scope": "Markets", "free_to_read": false, "rss_url": "https://feeds.content.dowjones.io/public/rss/RSSMarketsMain", "html_url": "https://www.wsj.com/markets"},
-    {"region": "USA", "language": "English", "publication": "The Washington Post", "scope": "Politics", "free_to_read": false, "rss_url": "https://feeds.washingtonpost.com/rss/politics", "html_url": "https://www.washingtonpost.com/politics"},
-    {"region": "USA", "language": "English", "publication": "The Washington Post", "scope": "World", "free_to_read": false, "rss_url": "https://feeds.washingtonpost.com/rss/world", "html_url": "https://www.washingtonpost.com/world"},
-    {"region": "USA", "language": "English", "publication": "Los Angeles Times", "scope": "Local & General", "free_to_read": false, "rss_url": "https://www.latimes.com/local/rss2.0.xml", "html_url": "https://www.latimes.com"},
-    {"region": "USA", "language": "English", "publication": "New York Post", "scope": "All News", "free_to_read": true, "rss_url": "https://nypost.com/feed/", "html_url": "https://nypost.com"},
-    {"region": "USA", "language": "English", "publication": "The Washington Times", "scope": "Headlines", "free_to_read": false, "rss_url": "https://www.washingtontimes.com/rss/headlines/news/", "html_url": "https://www.washingtontimes.com"},
-    {"region": "USA", "language": "English", "publication": "Politico", "scope": "Politics", "free_to_read": true, "rss_url": "https://rss.politico.com/politics-news.xml", "html_url": "https://www.politico.com"},
-    {"region": "USA", "language": "English", "publication": "The Hill", "scope": "General News", "free_to_read": true, "rss_url": "https://thehill.com/news/feed/", "html_url": "https://thehill.com"},
-    {"region": "USA", "language": "English", "publication": "NPR", "scope": "Top Stories", "free_to_read": true, "rss_url": "https://feeds.npr.org/1001/rss.xml", "html_url": "https://www.npr.org"},
-    {"region": "USA", "language": "English", "publication": "PBS NewsHour", "scope": "Headlines", "free_to_read": true, "rss_url": "https://www.pbs.org/newshour/feeds/rss/headlines", "html_url": "https://www.pbs.org/newshour"},
-    {"region": "USA", "language": "English", "publication": "ProPublica", "scope": "Investigative", "free_to_read": true, "rss_url": "https://www.propublica.org/feeds/propublica/main", "html_url": "https://www.propublica.org"},
-    {"region": "USA", "language": "English", "publication": "Newsweek", "scope": "General News", "free_to_read": false, "rss_url": "https://www.newsweek.com/rss", "html_url": "https://www.newsweek.com"},
-    {"region": "UK", "language": "English", "publication": "BBC News", "scope": "Top Stories", "free_to_read": true, "rss_url": "https://feeds.bbci.co.uk/news/rss.xml", "html_url": "https://www.bbc.co.uk/news"},
-    {"region": "UK", "language": "English", "publication": "BBC News", "scope": "UK News", "free_to_read": true, "rss_url": "https://feeds.bbci.co.uk/news/uk/rss.xml", "html_url": "https://www.bbc.co.uk/news/uk"},
-    {"region": "UK", "language": "English", "publication": "The Guardian", "scope": "UK News", "free_to_read": true, "rss_url": "https://www.theguardian.com/uk/rss", "html_url": "https://www.theguardian.com/uk"},
-    {"region": "UK", "language": "English", "publication": "The Guardian", "scope": "World News", "free_to_read": true, "rss_url": "https://www.theguardian.com/world/rss", "html_url": "https://www.theguardian.com/world"},
-    {"region": "UK", "language": "English", "publication": "Sky News", "scope": "UK & World", "free_to_read": true, "rss_url": "https://feeds.skynews.com/feeds/rss/home.xml", "html_url": "https://news.sky.com"},
-    {"region": "UK", "language": "English", "publication": "Financial Times", "scope": "International", "free_to_read": false, "rss_url": "https://www.ft.com/rss/home/international", "html_url": "https://www.ft.com"},
-    {"region": "UK", "language": "English", "publication": "The Telegraph", "scope": "Main Feed", "free_to_read": false, "rss_url": "https://www.telegraph.co.uk/rss.xml", "html_url": "https://www.telegraph.co.uk"},
-    {"region": "UK", "language": "English", "publication": "The Independent", "scope": "Main Feed", "free_to_read": false, "rss_url": "https://www.independent.co.uk/rss", "html_url": "https://www.independent.co.uk"},
-    {"region": "UK", "language": "English", "publication": "Evening Standard", "scope": "London & UK", "free_to_read": true, "rss_url": "https://www.standard.co.uk/rss", "html_url": "https://www.standard.co.uk"},
-    {"region": "UK", "language": "English", "publication": "Daily Mirror", "scope": "UK News", "free_to_read": true, "rss_url": "https://www.mirror.co.uk/?service=rss", "html_url": "https://www.mirror.co.uk"},
-    {"region": "UK", "language": "English", "publication": "The Sun", "scope": "UK News", "free_to_read": true, "rss_url": "https://www.thesun.co.uk/feed/", "html_url": "https://www.thesun.co.uk"},
-    {"region": "UK", "language": "English", "publication": "Politics.co.uk", "scope": "UK Politics", "free_to_read": true, "rss_url": "https://www.politics.co.uk/feed/", "html_url": "https://www.politics.co.uk"},
-    {"region": "Australia", "language": "English", "publication": "ABC News Australia", "scope": "Top Stories", "free_to_read": true, "rss_url": "https://www.abc.net.au/news/feed/2942460/rss.xml", "html_url": "https://www.abc.net.au/news"},
-    {"region": "Australia", "language": "English", "publication": "SBS News", "scope": "Australia & World", "free_to_read": true, "rss_url": "https://www.sbs.com.au/news/feed", "html_url": "https://www.sbs.com.au/news"},
-    {"region": "Australia", "language": "English", "publication": "The Sydney Morning Herald", "scope": "National & Sydney", "free_to_read": false, "rss_url": "https://www.smh.com.au/rss/feed.xml", "html_url": "https://www.smh.com.au"},
-    {"region": "Australia", "language": "English", "publication": "The Age", "scope": "National & Melbourne", "free_to_read": false, "rss_url": "https://www.theage.com.au/rss/feed.xml", "html_url": "https://www.theage.com.au"},
-    {"region": "Australia", "language": "English", "publication": "The Canberra Times", "scope": "Politics & National", "free_to_read": false, "rss_url": "https://www.canberratimes.com.au/rss.xml", "html_url": "https://www.canberratimes.com.au"},
-    {"region": "Australia", "language": "English", "publication": "Brisbane Times", "scope": "Queensland & National", "free_to_read": false, "rss_url": "https://www.brisbanetimes.com.au/rss/feed.xml", "html_url": "https://www.brisbanetimes.com.au"},
-    {"region": "Australia", "language": "English", "publication": "WAtoday", "scope": "Western Australia", "free_to_read": false, "rss_url": "https://www.watoday.com.au/rss/feed.xml", "html_url": "https://www.watoday.com.au"},
-    {"region": "Australia", "language": "English", "publication": "Crikey", "scope": "Independent Politics", "free_to_read": false, "rss_url": "https://www.crikey.com.au/feed/", "html_url": "https://www.crikey.com.au"},
-    {"region": "Asia", "language": "English", "publication": "Nikkei Asia", "scope": "Pan-Asia / Japan", "free_to_read": false, "rss_url": "https://asia.nikkei.com/rss/feed/nar", "html_url": "https://asia.nikkei.com"},
-    {"region": "Asia", "language": "English", "publication": "South China Morning Post", "scope": "Hong Kong / China", "free_to_read": false, "rss_url": "https://www.scmp.com/rss/91/feed", "html_url": "https://www.scmp.com"},
-    {"region": "Asia", "language": "English", "publication": "Channel NewsAsia (CNA)", "scope": "Singapore / Asia", "free_to_read": true, "rss_url": "https://www.channelnewsasia.com/api/v1/rss-outbound-feed?_format=xml", "html_url": "https://www.channelnewsasia.com"},
-    {"region": "Asia", "language": "English", "publication": "The Straits Times", "scope": "Singapore / Asia", "free_to_read": false, "rss_url": "https://www.straitstimes.com/news/asia/rss.xml", "html_url": "https://www.straitstimes.com"},
-    {"region": "Asia", "language": "English", "publication": "The Japan Times", "scope": "Japan", "free_to_read": false, "rss_url": "https://www.japantimes.co.jp/feed/", "html_url": "https://www.japantimes.co.jp"},
-    {"region": "Asia", "language": "English", "publication": "RTHK English", "scope": "Hong Kong / Greater China", "free_to_read": true, "rss_url": "https://rthk.hk/rthk/news/rss/e_expressnews_elocal.xml", "html_url": "https://news.rthk.hk/rthk/en/"},
-    {"region": "Asia", "language": "English", "publication": "Bangkok Post", "scope": "Thailand / ASEAN", "free_to_read": true, "rss_url": "https://www.bangkokpost.com/rss/data/topstories.xml", "html_url": "https://www.bangkokpost.com"},
-    {"region": "Asia", "language": "English", "publication": "The Indian Express", "scope": "India", "free_to_read": false, "rss_url": "https://indianexpress.com/feed/", "html_url": "https://indianexpress.com"},
-    {"region": "Asia", "language": "English", "publication": "The Hindu", "scope": "India", "free_to_read": false, "rss_url": "https://www.thehindu.com/feeder/default.rss", "html_url": "https://www.thehindu.com"},
-    {"region": "Asia", "language": "English", "publication": "The Times of India", "scope": "India", "free_to_read": true, "rss_url": "https://timesofindia.indiatimes.com/rssfeedstopstories.cms", "html_url": "https://timesofindia.indiatimes.com"},
-    {"region": "Asia", "language": "English", "publication": "Dawn", "scope": "Pakistan / South Asia", "free_to_read": true, "rss_url": "https://www.dawn.com/feeds/home", "html_url": "https://www.dawn.com"},
-    {"region": "Asia", "language": "English", "publication": "Asia Times", "scope": "Pan-Asia Geopolitics", "free_to_read": true, "rss_url": "https://asiatimes.com/feed/", "html_url": "https://asiatimes.com"},
-    {"region": "Asia", "language": "English", "publication": "The Diplomat", "scope": "Asia-Pacific Affairs", "free_to_read": false, "rss_url": "https://thediplomat.com/feed/", "html_url": "https://thediplomat.com"},
-    {"region": "Africa", "language": "English", "publication": "Africanews", "scope": "Pan-African", "free_to_read": true, "rss_url": "https://www.africanews.com/feed/rss", "html_url": "https://www.africanews.com"},
-    {"region": "Africa", "language": "English", "publication": "AllAfrica", "scope": "Pan-African (Business)", "free_to_read": true, "rss_url": "https://allafrica.com/tools/headlines/rdf/business/headlines.rdf", "html_url": "https://allafrica.com"},
-    {"region": "Africa", "language": "English", "publication": "The Africa Report", "scope": "Pan-African Analysis", "free_to_read": false, "rss_url": "https://www.theafricareport.com/feed/", "html_url": "https://www.theafricareport.com"},
-    {"region": "Africa", "language": "English", "publication": "Daily Maverick", "scope": "South Africa", "free_to_read": true, "rss_url": "https://www.dailymaverick.co.za/dmrss/", "html_url": "https://www.dailymaverick.co.za"},
-    {"region": "Africa", "language": "English", "publication": "Mail & Guardian", "scope": "South Africa", "free_to_read": false, "rss_url": "https://mg.co.za/feed/", "html_url": "https://mg.co.za"},
-    {"region": "Africa", "language": "English", "publication": "IOL (Independent Online)", "scope": "South Africa", "free_to_read": true, "rss_url": "https://rss.iol.io/iol/news", "html_url": "https://www.iol.co.za"},
-    {"region": "Africa", "language": "English", "publication": "The Citizen", "scope": "South Africa", "free_to_read": true, "rss_url": "https://www.citizen.co.za/feed/", "html_url": "https://www.citizen.co.za"},
-    {"region": "Africa", "language": "English", "publication": "BusinessTech", "scope": "South Africa Business", "free_to_read": true, "rss_url": "https://businesstech.co.za/news/feed/", "html_url": "https://businesstech.co.za"},
-    {"region": "Africa", "language": "English", "publication": "Premium Times", "scope": "Nigeria", "free_to_read": true, "rss_url": "https://www.premiumtimesng.com/feed", "html_url": "https://www.premiumtimesng.com"},
-    {"region": "Africa", "language": "English", "publication": "Punch Newspapers", "scope": "Nigeria", "free_to_read": true, "rss_url": "https://rss.punchng.com/v1/category/latest_news", "html_url": "https://punchng.com"},
-    {"region": "Africa", "language": "English", "publication": "Vanguard News", "scope": "Nigeria", "free_to_read": true, "rss_url": "https://www.vanguardngr.com/feed/", "html_url": "https://www.vanguardngr.com"},
-    {"region": "Africa", "language": "English", "publication": "The Guardian Nigeria", "scope": "Nigeria", "free_to_read": true, "rss_url": "https://guardian.ng/feed/", "html_url": "https://guardian.ng"},
-    {"region": "Africa", "language": "English", "publication": "How we made it in Africa", "scope": "African Business", "free_to_read": false, "rss_url": "https://www.howwemadeitinafrica.com/feed/", "html_url": "https://www.howwemadeitinafrica.com"},
-    {"region": "South America", "language": "English", "publication": "MercoPress", "scope": "South America / Mercosur", "free_to_read": true, "rss_url": "https://en.mercopress.com/rss/latin-america", "html_url": "https://en.mercopress.com"},
-    {"region": "South America", "language": "English", "publication": "MercoPress (Brazil)", "scope": "Brazil", "free_to_read": true, "rss_url": "https://en.mercopress.com/rss/brazil", "html_url": "https://en.mercopress.com/brazil"},
-    {"region": "South America", "language": "English", "publication": "MercoPress (Argentina)", "scope": "Argentina", "free_to_read": true, "rss_url": "https://en.mercopress.com/rss/argentina", "html_url": "https://en.mercopress.com/argentina"},
-    {"region": "South America", "language": "English", "publication": "Buenos Aires Herald", "scope": "Argentina", "free_to_read": true, "rss_url": "https://buenosairesherald.com/feed/", "html_url": "https://buenosairesherald.com"},
-    {"region": "South America", "language": "English", "publication": "Buenos Aires Times", "scope": "Argentina", "free_to_read": true, "rss_url": "https://www.batimes.com.ar/feed", "html_url": "https://www.batimes.com.ar"},
-    {"region": "South America", "language": "English", "publication": "The Rio Times", "scope": "Brazil & LatAm", "free_to_read": false, "rss_url": "https://www.riotimesonline.com/feed/", "html_url": "https://www.riotimesonline.com"},
-    {"region": "South America", "language": "English", "publication": "Colombia Reports", "scope": "Colombia", "free_to_read": true, "rss_url": "https://colombiareports.com/feed/", "html_url": "https://colombiareports.com"},
-    {"region": "South America", "language": "English", "publication": "Latin America Reports", "scope": "Regional Analysis", "free_to_read": true, "rss_url": "https://latinamericareports.com/feed/", "html_url": "https://latinamericareports.com"},
-    {"region": "South America", "language": "English", "publication": "Americas Quarterly", "scope": "Regional Policy & Economy", "free_to_read": true, "rss_url": "https://www.americasquarterly.org/feed/", "html_url": "https://www.americasquarterly.org"},
-    {"region": "South America", "language": "English", "publication": "teleSUR English", "scope": "South America & LatAm", "free_to_read": true, "rss_url": "https://www.telesurenglish.net/rss", "html_url": "https://www.telesurenglish.net"},
-    {"region": "Romania", "language": "English", "publication": "Romania Insider", "scope": "General, Business & Society", "free_to_read": false, "rss_url": "https://www.romania-insider.com/feed", "html_url": "https://www.romania-insider.com"},
-    {"region": "Romania", "language": "English", "publication": "ZF English (Ziarul Financiar)", "scope": "Business & Economy", "free_to_read": true, "rss_url": "https://www.zfenglish.com/rss", "html_url": "https://www.zfenglish.com"},
-    {"region": "Romania", "language": "English", "publication": "The Diplomat Bucharest", "scope": "Politics & Business", "free_to_read": true, "rss_url": "https://www.thediplomat.ro/feed", "html_url": "https://www.thediplomat.ro"},
-    {"region": "Romania", "language": "English", "publication": "Valahia News", "scope": "General & Culture", "free_to_read": true, "rss_url": "https://valahia.news/feed", "html_url": "https://valahia.news"},
-    {"region": "Romania", "language": "Romanian", "publication": "Digi24", "scope": "Breaking & General News", "free_to_read": true, "rss_url": "https://www.digi24.ro/rss", "html_url": "https://www.digi24.ro"},
-    {"region": "Romania", "language": "Romanian", "publication": "HotNews.ro", "scope": "Politics, Economy & General", "free_to_read": true, "rss_url": "https://hotnews.ro/feed", "html_url": "https://hotnews.ro"},
-    {"region": "Romania", "language": "Romanian", "publication": "G4Media.ro", "scope": "Politics & Investigative", "free_to_read": true, "rss_url": "https://www.g4media.ro/feed", "html_url": "https://www.g4media.ro"},
-    {"region": "Romania", "language": "Romanian", "publication": "Știrile ProTV", "scope": "Breaking & General News", "free_to_read": true, "rss_url": "https://rss.stirileprotv.ro/", "html_url": "https://stirileprotv.ro"},
-    {"region": "Romania", "language": "Romanian", "publication": "Libertatea", "scope": "General News & Investigations", "free_to_read": true, "rss_url": "https://www.libertatea.ro/feed", "html_url": "https://www.libertatea.ro"},
-    {"region": "Romania", "language": "Romanian", "publication": "Adevărul", "scope": "General News", "free_to_read": true, "rss_url": "https://adevarul.ro/rss", "html_url": "https://adevarul.ro"},
-    {"region": "Romania", "language": "Romanian", "publication": "Ziarul Financiar (ZF)", "scope": "Economy & Finance", "free_to_read": false, "rss_url": "https://www.zf.ro/rss", "html_url": "https://www.zf.ro"},
-    {"region": "Romania", "language": "Romanian", "publication": "Profit.ro", "scope": "Business & Finance", "free_to_read": true, "rss_url": "https://www.profit.ro/rss", "html_url": "https://www.profit.ro"},
-    {"region": "Romania", "language": "Romanian", "publication": "SpotMedia", "scope": "General & Analysis", "free_to_read": true, "rss_url": "https://spotmedia.ro/feed", "html_url": "https://spotmedia.ro"},
-    {"region": "Romania", "language": "Romanian", "publication": "România Liberă", "scope": "General & Opinion", "free_to_read": true, "rss_url": "https://romanialibera.ro/feed", "html_url": "https://romanialibera.ro"},
-    {"region": "Romania", "language": "Romanian", "publication": "Jurnalul", "scope": "General News", "free_to_read": true, "rss_url": "https://jurnalul.ro/rss", "html_url": "https://jurnalul.ro"},
-    {"region": "Romania", "language": "Romanian", "publication": "Cotidianul", "scope": "Politics & Opinion", "free_to_read": true, "rss_url": "https://www.cotidianul.ro/feed", "html_url": "https://www.cotidianul.ro"},
-    {"region": "Romania", "language": "Romanian", "publication": "DCNews", "scope": "General & Politics", "free_to_read": true, "rss_url": "https://www.dcnews.ro/feed", "html_url": "https://www.dcnews.ro"}
+    {
+      "region": "USA",
+      "language": "English",
+      "publication": "The New York Times",
+      "scope": "Home Page",
+      "free_to_read": false,
+      "rss_url": "https://rss.nytimes.com/services/xml/rss/nyt/HomePage.xml",
+      "html_url": "https://www.nytimes.com"
+    },
+    {
+      "region": "USA",
+      "language": "English",
+      "publication": "The New York Times",
+      "scope": "U.S. News",
+      "free_to_read": false,
+      "rss_url": "https://rss.nytimes.com/services/xml/rss/nyt/US.xml",
+      "html_url": "https://www.nytimes.com/section/us"
+    },
+    {
+      "region": "USA",
+      "language": "English",
+      "publication": "The Wall Street Journal",
+      "scope": "World News",
+      "free_to_read": false,
+      "rss_url": "https://feeds.content.dowjones.io/public/rss/RSSWorldNews",
+      "html_url": "https://www.wsj.com"
+    },
+    {
+      "region": "USA",
+      "language": "English",
+      "publication": "The Wall Street Journal",
+      "scope": "Markets",
+      "free_to_read": false,
+      "rss_url": "https://feeds.content.dowjones.io/public/rss/RSSMarketsMain",
+      "html_url": "https://www.wsj.com/markets"
+    },
+    {
+      "region": "USA",
+      "language": "English",
+      "publication": "The Washington Post",
+      "scope": "Politics",
+      "free_to_read": false,
+      "rss_url": "https://feeds.washingtonpost.com/rss/politics",
+      "html_url": "https://www.washingtonpost.com/politics"
+    },
+    {
+      "region": "USA",
+      "language": "English",
+      "publication": "The Washington Post",
+      "scope": "World",
+      "free_to_read": false,
+      "rss_url": "https://feeds.washingtonpost.com/rss/world",
+      "html_url": "https://www.washingtonpost.com/world"
+    },
+    {
+      "region": "USA",
+      "language": "English",
+      "publication": "Los Angeles Times",
+      "scope": "Local & General",
+      "free_to_read": false,
+      "rss_url": "https://www.latimes.com/local/rss2.0.xml",
+      "html_url": "https://www.latimes.com"
+    },
+    {
+      "region": "USA",
+      "language": "English",
+      "publication": "New York Post",
+      "scope": "All News",
+      "free_to_read": true,
+      "rss_url": "https://nypost.com/feed/",
+      "html_url": "https://nypost.com"
+    },
+    {
+      "region": "USA",
+      "language": "English",
+      "publication": "The Washington Times",
+      "scope": "Headlines",
+      "free_to_read": false,
+      "rss_url": "https://www.washingtontimes.com/rss/headlines/news/",
+      "html_url": "https://www.washingtontimes.com"
+    },
+    {
+      "region": "USA",
+      "language": "English",
+      "publication": "Politico",
+      "scope": "Politics",
+      "free_to_read": true,
+      "rss_url": "https://rss.politico.com/politics-news.xml",
+      "html_url": "https://www.politico.com"
+    },
+    {
+      "region": "USA",
+      "language": "English",
+      "publication": "The Hill",
+      "scope": "General News",
+      "free_to_read": true,
+      "rss_url": "https://thehill.com/news/feed/",
+      "html_url": "https://thehill.com"
+    },
+    {
+      "region": "USA",
+      "language": "English",
+      "publication": "NPR",
+      "scope": "Top Stories",
+      "free_to_read": true,
+      "rss_url": "https://feeds.npr.org/1001/rss.xml",
+      "html_url": "https://www.npr.org"
+    },
+    {
+      "region": "USA",
+      "language": "English",
+      "publication": "PBS NewsHour",
+      "scope": "Headlines",
+      "free_to_read": true,
+      "rss_url": "https://www.pbs.org/newshour/feeds/rss/headlines",
+      "html_url": "https://www.pbs.org/newshour"
+    },
+    {
+      "region": "USA",
+      "language": "English",
+      "publication": "ProPublica",
+      "scope": "Investigative",
+      "free_to_read": true,
+      "rss_url": "https://www.propublica.org/feeds/propublica/main",
+      "html_url": "https://www.propublica.org"
+    },
+    {
+      "region": "USA",
+      "language": "English",
+      "publication": "Newsweek",
+      "scope": "General News",
+      "free_to_read": false,
+      "rss_url": "https://www.newsweek.com/rss",
+      "html_url": "https://www.newsweek.com"
+    },
+    {
+      "region": "UK",
+      "language": "English",
+      "publication": "BBC News",
+      "scope": "Top Stories",
+      "free_to_read": true,
+      "rss_url": "https://feeds.bbci.co.uk/news/rss.xml",
+      "html_url": "https://www.bbc.co.uk/news"
+    },
+    {
+      "region": "UK",
+      "language": "English",
+      "publication": "BBC News",
+      "scope": "UK News",
+      "free_to_read": true,
+      "rss_url": "https://feeds.bbci.co.uk/news/uk/rss.xml",
+      "html_url": "https://www.bbc.co.uk/news/uk"
+    },
+    {
+      "region": "UK",
+      "language": "English",
+      "publication": "The Guardian",
+      "scope": "UK News",
+      "free_to_read": true,
+      "rss_url": "https://www.theguardian.com/uk/rss",
+      "html_url": "https://www.theguardian.com/uk"
+    },
+    {
+      "region": "UK",
+      "language": "English",
+      "publication": "The Guardian",
+      "scope": "World News",
+      "free_to_read": true,
+      "rss_url": "https://www.theguardian.com/world/rss",
+      "html_url": "https://www.theguardian.com/world"
+    },
+    {
+      "region": "UK",
+      "language": "English",
+      "publication": "Sky News",
+      "scope": "UK & World",
+      "free_to_read": true,
+      "rss_url": "https://feeds.skynews.com/feeds/rss/home.xml",
+      "html_url": "https://news.sky.com"
+    },
+    {
+      "region": "UK",
+      "language": "English",
+      "publication": "Financial Times",
+      "scope": "International",
+      "free_to_read": false,
+      "rss_url": "https://www.ft.com/rss/home/international",
+      "html_url": "https://www.ft.com"
+    },
+    {
+      "region": "UK",
+      "language": "English",
+      "publication": "The Independent",
+      "scope": "Main Feed",
+      "free_to_read": false,
+      "rss_url": "https://www.independent.co.uk/rss",
+      "html_url": "https://www.independent.co.uk"
+    },
+    {
+      "region": "UK",
+      "language": "English",
+      "publication": "Evening Standard",
+      "scope": "London & UK",
+      "free_to_read": true,
+      "rss_url": "https://www.standard.co.uk/rss",
+      "html_url": "https://www.standard.co.uk"
+    },
+    {
+      "region": "UK",
+      "language": "English",
+      "publication": "Daily Mirror",
+      "scope": "UK News",
+      "free_to_read": true,
+      "rss_url": "https://www.mirror.co.uk/?service=rss",
+      "html_url": "https://www.mirror.co.uk"
+    },
+    {
+      "region": "UK",
+      "language": "English",
+      "publication": "The Sun",
+      "scope": "UK News",
+      "free_to_read": true,
+      "rss_url": "https://www.thesun.co.uk/feed/",
+      "html_url": "https://www.thesun.co.uk"
+    },
+    {
+      "region": "UK",
+      "language": "English",
+      "publication": "Politics.co.uk",
+      "scope": "UK Politics",
+      "free_to_read": true,
+      "rss_url": "https://www.politics.co.uk/feed/",
+      "html_url": "https://www.politics.co.uk"
+    },
+    {
+      "region": "Australia",
+      "language": "English",
+      "publication": "ABC News Australia",
+      "scope": "Top Stories",
+      "free_to_read": true,
+      "rss_url": "https://www.abc.net.au/news/feed/2942460/rss.xml",
+      "html_url": "https://www.abc.net.au/news"
+    },
+    {
+      "region": "Australia",
+      "language": "English",
+      "publication": "SBS News",
+      "scope": "Australia & World",
+      "free_to_read": true,
+      "rss_url": "https://www.sbs.com.au/news/feed",
+      "html_url": "https://www.sbs.com.au/news"
+    },
+    {
+      "region": "Australia",
+      "language": "English",
+      "publication": "The Sydney Morning Herald",
+      "scope": "National & Sydney",
+      "free_to_read": false,
+      "rss_url": "https://www.smh.com.au/rss/feed.xml",
+      "html_url": "https://www.smh.com.au"
+    },
+    {
+      "region": "Australia",
+      "language": "English",
+      "publication": "The Age",
+      "scope": "National & Melbourne",
+      "free_to_read": false,
+      "rss_url": "https://www.theage.com.au/rss/feed.xml",
+      "html_url": "https://www.theage.com.au"
+    },
+    {
+      "region": "Australia",
+      "language": "English",
+      "publication": "The Canberra Times",
+      "scope": "Politics & National",
+      "free_to_read": false,
+      "rss_url": "https://www.canberratimes.com.au/rss.xml",
+      "html_url": "https://www.canberratimes.com.au"
+    },
+    {
+      "region": "Australia",
+      "language": "English",
+      "publication": "Brisbane Times",
+      "scope": "Queensland & National",
+      "free_to_read": false,
+      "rss_url": "https://www.brisbanetimes.com.au/rss/feed.xml",
+      "html_url": "https://www.brisbanetimes.com.au"
+    },
+    {
+      "region": "Australia",
+      "language": "English",
+      "publication": "WAtoday",
+      "scope": "Western Australia",
+      "free_to_read": false,
+      "rss_url": "https://www.watoday.com.au/rss/feed.xml",
+      "html_url": "https://www.watoday.com.au"
+    },
+    {
+      "region": "Australia",
+      "language": "English",
+      "publication": "Crikey",
+      "scope": "Independent Politics",
+      "free_to_read": false,
+      "rss_url": "https://www.crikey.com.au/feed/",
+      "html_url": "https://www.crikey.com.au"
+    },
+    {
+      "region": "Asia",
+      "language": "English",
+      "publication": "Nikkei Asia",
+      "scope": "Pan-Asia / Japan",
+      "free_to_read": false,
+      "rss_url": "https://asia.nikkei.com/rss/feed/nar",
+      "html_url": "https://asia.nikkei.com"
+    },
+    {
+      "region": "Asia",
+      "language": "English",
+      "publication": "South China Morning Post",
+      "scope": "Hong Kong / China",
+      "free_to_read": false,
+      "rss_url": "https://www.scmp.com/rss/91/feed",
+      "html_url": "https://www.scmp.com"
+    },
+    {
+      "region": "Asia",
+      "language": "English",
+      "publication": "Channel NewsAsia (CNA)",
+      "scope": "Singapore / Asia",
+      "free_to_read": true,
+      "rss_url": "https://www.channelnewsasia.com/api/v1/rss-outbound-feed?_format=xml",
+      "html_url": "https://www.channelnewsasia.com"
+    },
+    {
+      "region": "Asia",
+      "language": "English",
+      "publication": "The Straits Times",
+      "scope": "Singapore / Asia",
+      "free_to_read": false,
+      "rss_url": "https://www.straitstimes.com/news/asia/rss.xml",
+      "html_url": "https://www.straitstimes.com"
+    },
+    {
+      "region": "Asia",
+      "language": "English",
+      "publication": "The Japan Times",
+      "scope": "Japan",
+      "free_to_read": false,
+      "rss_url": "https://www.japantimes.co.jp/feed/",
+      "html_url": "https://www.japantimes.co.jp"
+    },
+    {
+      "region": "Asia",
+      "language": "English",
+      "publication": "RTHK English",
+      "scope": "Hong Kong / Greater China",
+      "free_to_read": true,
+      "rss_url": "https://rthk.hk/rthk/news/rss/e_expressnews_elocal.xml",
+      "html_url": "https://news.rthk.hk/rthk/en/"
+    },
+    {
+      "region": "Asia",
+      "language": "English",
+      "publication": "Bangkok Post",
+      "scope": "Thailand / ASEAN",
+      "free_to_read": true,
+      "rss_url": "https://www.bangkokpost.com/rss/data/topstories.xml",
+      "html_url": "https://www.bangkokpost.com"
+    },
+    {
+      "region": "Asia",
+      "language": "English",
+      "publication": "The Indian Express",
+      "scope": "India",
+      "free_to_read": false,
+      "rss_url": "https://indianexpress.com/feed/",
+      "html_url": "https://indianexpress.com"
+    },
+    {
+      "region": "Asia",
+      "language": "English",
+      "publication": "The Hindu",
+      "scope": "India",
+      "free_to_read": false,
+      "rss_url": "https://www.thehindu.com/feeder/default.rss",
+      "html_url": "https://www.thehindu.com"
+    },
+    {
+      "region": "Asia",
+      "language": "English",
+      "publication": "The Times of India",
+      "scope": "India",
+      "free_to_read": true,
+      "rss_url": "https://timesofindia.indiatimes.com/rssfeedstopstories.cms",
+      "html_url": "https://timesofindia.indiatimes.com"
+    },
+    {
+      "region": "Asia",
+      "language": "English",
+      "publication": "Dawn",
+      "scope": "Pakistan / South Asia",
+      "free_to_read": true,
+      "rss_url": "https://www.dawn.com/feeds/home",
+      "html_url": "https://www.dawn.com"
+    },
+    {
+      "region": "Asia",
+      "language": "English",
+      "publication": "Asia Times",
+      "scope": "Pan-Asia Geopolitics",
+      "free_to_read": true,
+      "rss_url": "https://asiatimes.com/feed/",
+      "html_url": "https://asiatimes.com"
+    },
+    {
+      "region": "Asia",
+      "language": "English",
+      "publication": "The Diplomat",
+      "scope": "Asia-Pacific Affairs",
+      "free_to_read": false,
+      "rss_url": "https://thediplomat.com/feed/",
+      "html_url": "https://thediplomat.com"
+    },
+    {
+      "region": "Africa",
+      "language": "English",
+      "publication": "Africanews",
+      "scope": "Pan-African",
+      "free_to_read": true,
+      "rss_url": "https://www.africanews.com/feed/rss",
+      "html_url": "https://www.africanews.com"
+    },
+    {
+      "region": "Africa",
+      "language": "English",
+      "publication": "AllAfrica",
+      "scope": "Pan-African (Business)",
+      "free_to_read": true,
+      "rss_url": "https://allafrica.com/tools/headlines/rdf/business/headlines.rdf",
+      "html_url": "https://allafrica.com"
+    },
+    {
+      "region": "Africa",
+      "language": "English",
+      "publication": "The Africa Report",
+      "scope": "Pan-African Analysis",
+      "free_to_read": false,
+      "rss_url": "https://www.theafricareport.com/feed/",
+      "html_url": "https://www.theafricareport.com"
+    },
+    {
+      "region": "Africa",
+      "language": "English",
+      "publication": "Daily Maverick",
+      "scope": "South Africa",
+      "free_to_read": true,
+      "rss_url": "https://www.dailymaverick.co.za/dmrss/",
+      "html_url": "https://www.dailymaverick.co.za"
+    },
+    {
+      "region": "Africa",
+      "language": "English",
+      "publication": "Premium Times",
+      "scope": "Nigeria",
+      "free_to_read": true,
+      "rss_url": "https://www.premiumtimesng.com/feed",
+      "html_url": "https://www.premiumtimesng.com"
+    },
+    {
+      "region": "Africa",
+      "language": "English",
+      "publication": "Punch Newspapers",
+      "scope": "Nigeria",
+      "free_to_read": true,
+      "rss_url": "https://rss.punchng.com/v1/category/latest_news",
+      "html_url": "https://punchng.com"
+    },
+    {
+      "region": "Africa",
+      "language": "English",
+      "publication": "Vanguard News",
+      "scope": "Nigeria",
+      "free_to_read": true,
+      "rss_url": "https://www.vanguardngr.com/feed/",
+      "html_url": "https://www.vanguardngr.com"
+    },
+    {
+      "region": "Africa",
+      "language": "English",
+      "publication": "How we made it in Africa",
+      "scope": "African Business",
+      "free_to_read": false,
+      "rss_url": "https://www.howwemadeitinafrica.com/feed/",
+      "html_url": "https://www.howwemadeitinafrica.com"
+    },
+    {
+      "region": "South America",
+      "language": "English",
+      "publication": "MercoPress",
+      "scope": "South America / Mercosur",
+      "free_to_read": true,
+      "rss_url": "https://en.mercopress.com/rss/latin-america",
+      "html_url": "https://en.mercopress.com"
+    },
+    {
+      "region": "South America",
+      "language": "English",
+      "publication": "MercoPress (Brazil)",
+      "scope": "Brazil",
+      "free_to_read": true,
+      "rss_url": "https://en.mercopress.com/rss/brazil",
+      "html_url": "https://en.mercopress.com/brazil"
+    },
+    {
+      "region": "South America",
+      "language": "English",
+      "publication": "MercoPress (Argentina)",
+      "scope": "Argentina",
+      "free_to_read": true,
+      "rss_url": "https://en.mercopress.com/rss/argentina",
+      "html_url": "https://en.mercopress.com/argentina"
+    },
+    {
+      "region": "South America",
+      "language": "English",
+      "publication": "Buenos Aires Herald",
+      "scope": "Argentina",
+      "free_to_read": true,
+      "rss_url": "https://buenosairesherald.com/feed/",
+      "html_url": "https://buenosairesherald.com"
+    },
+    {
+      "region": "South America",
+      "language": "English",
+      "publication": "Buenos Aires Times",
+      "scope": "Argentina",
+      "free_to_read": true,
+      "rss_url": "https://www.batimes.com.ar/feed",
+      "html_url": "https://www.batimes.com.ar"
+    },
+    {
+      "region": "South America",
+      "language": "English",
+      "publication": "The Rio Times",
+      "scope": "Brazil & LatAm",
+      "free_to_read": false,
+      "rss_url": "https://www.riotimesonline.com/feed/",
+      "html_url": "https://www.riotimesonline.com"
+    },
+    {
+      "region": "South America",
+      "language": "English",
+      "publication": "Colombia Reports",
+      "scope": "Colombia",
+      "free_to_read": true,
+      "rss_url": "https://colombiareports.com/feed/",
+      "html_url": "https://colombiareports.com"
+    },
+    {
+      "region": "South America",
+      "language": "English",
+      "publication": "Latin America Reports",
+      "scope": "Regional Analysis",
+      "free_to_read": true,
+      "rss_url": "https://latinamericareports.com/feed/",
+      "html_url": "https://latinamericareports.com"
+    },
+    {
+      "region": "South America",
+      "language": "English",
+      "publication": "teleSUR English",
+      "scope": "South America & LatAm",
+      "free_to_read": true,
+      "rss_url": "https://www.telesurenglish.net/feed/",
+      "html_url": "https://www.telesurenglish.net"
+    },
+    {
+      "region": "Romania",
+      "language": "English",
+      "publication": "Romania Insider",
+      "scope": "General, Business & Society",
+      "free_to_read": false,
+      "rss_url": "https://www.romania-insider.com/feed",
+      "html_url": "https://www.romania-insider.com"
+    },
+    {
+      "region": "Romania",
+      "language": "English",
+      "publication": "ZF English (Ziarul Financiar)",
+      "scope": "Business & Economy",
+      "free_to_read": true,
+      "rss_url": "https://www.zfenglish.com/rss",
+      "html_url": "https://www.zfenglish.com"
+    },
+    {
+      "region": "Romania",
+      "language": "English",
+      "publication": "The Diplomat Bucharest",
+      "scope": "Politics & Business",
+      "free_to_read": true,
+      "rss_url": "https://www.thediplomat.ro/feed",
+      "html_url": "https://www.thediplomat.ro"
+    },
+    {
+      "region": "Romania",
+      "language": "English",
+      "publication": "Valahia News",
+      "scope": "General & Culture",
+      "free_to_read": true,
+      "rss_url": "https://valahia.news/feed",
+      "html_url": "https://valahia.news"
+    },
+    {
+      "region": "Romania",
+      "language": "Romanian",
+      "publication": "Digi24",
+      "scope": "Breaking & General News",
+      "free_to_read": true,
+      "rss_url": "https://www.digi24.ro/rss",
+      "html_url": "https://www.digi24.ro"
+    },
+    {
+      "region": "Romania",
+      "language": "Romanian",
+      "publication": "HotNews.ro",
+      "scope": "Politics, Economy & General",
+      "free_to_read": true,
+      "rss_url": "https://hotnews.ro/feed",
+      "html_url": "https://hotnews.ro"
+    },
+    {
+      "region": "Romania",
+      "language": "Romanian",
+      "publication": "G4Media.ro",
+      "scope": "Politics & Investigative",
+      "free_to_read": true,
+      "rss_url": "https://www.g4media.ro/feed",
+      "html_url": "https://www.g4media.ro"
+    },
+    {
+      "region": "Romania",
+      "language": "Romanian",
+      "publication": "Știrile ProTV",
+      "scope": "Breaking & General News",
+      "free_to_read": true,
+      "rss_url": "https://rss.stirileprotv.ro/",
+      "html_url": "https://stirileprotv.ro"
+    },
+    {
+      "region": "Romania",
+      "language": "Romanian",
+      "publication": "Libertatea",
+      "scope": "General News & Investigations",
+      "free_to_read": true,
+      "rss_url": "https://www.libertatea.ro/feed",
+      "html_url": "https://www.libertatea.ro"
+    },
+    {
+      "region": "Romania",
+      "language": "Romanian",
+      "publication": "Adevărul",
+      "scope": "General News",
+      "free_to_read": true,
+      "rss_url": "https://adevarul.ro/rss",
+      "html_url": "https://adevarul.ro"
+    },
+    {
+      "region": "Romania",
+      "language": "Romanian",
+      "publication": "Ziarul Financiar (ZF)",
+      "scope": "Economy & Finance",
+      "free_to_read": false,
+      "rss_url": "https://www.zf.ro/rss",
+      "html_url": "https://www.zf.ro"
+    },
+    {
+      "region": "Romania",
+      "language": "Romanian",
+      "publication": "Profit.ro",
+      "scope": "Business & Finance",
+      "free_to_read": true,
+      "rss_url": "https://www.profit.ro/rss",
+      "html_url": "https://www.profit.ro"
+    },
+    {
+      "region": "Romania",
+      "language": "Romanian",
+      "publication": "SpotMedia",
+      "scope": "General & Analysis",
+      "free_to_read": true,
+      "rss_url": "https://spotmedia.ro/feed",
+      "html_url": "https://spotmedia.ro"
+    },
+    {
+      "region": "Romania",
+      "language": "Romanian",
+      "publication": "Jurnalul",
+      "scope": "General News",
+      "free_to_read": true,
+      "rss_url": "https://jurnalul.ro/rss",
+      "html_url": "https://jurnalul.ro"
+    },
+    {
+      "region": "Romania",
+      "language": "Romanian",
+      "publication": "Cotidianul",
+      "scope": "Politics & Opinion",
+      "free_to_read": true,
+      "rss_url": "https://www.cotidianul.ro/feed",
+      "html_url": "https://www.cotidianul.ro"
+    },
+    {
+      "region": "Romania",
+      "language": "Romanian",
+      "publication": "DCNews",
+      "scope": "General & Politics",
+      "free_to_read": true,
+      "rss_url": "https://www.dcnews.ro/feed",
+      "html_url": "https://www.dcnews.ro"
+    }
   ]
 }

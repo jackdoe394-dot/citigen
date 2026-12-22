@@ -71,16 +71,6 @@ object FlipboardStyleNewspaperCatalog {
             topicLabel = NewsTopicSpec.dailyNews.label,
             siteUrl = "https://www.nytimes.com",
         ),
-        NewspaperFeed(
-            id = "us-cnn-rss",
-            name = "CNN - Top Stories",
-            feedUrl = "https://rss.cnn.com/rss/edition.rss",
-            region = NewsRegion.USA,
-            topicId = NewsTopicSpec.BUILTIN_DAILY_ID,
-            topicLabel = NewsTopicSpec.dailyNews.label,
-            siteUrl = "https://edition.cnn.com",
-        ),
-
         // UK
         NewspaperFeed(
             id = "uk-bbc-news",
