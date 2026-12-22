@@ -121,8 +121,9 @@ object AppAutoUpdater {
                     val tmp = File(app.cacheDir, "citigen-upd-$rCode.tmp")
                     val got = downloadApk("$base/latest.apk", key, tmp)
                     if (sha.isNotEmpty() && got != sha) { tmp.delete(); _state.value = _state.value.copy(busy = false, status = "Checksum mismatch"); return@launch }
-                    cleanApks(app, apk.name); if (apk.exists()) apk.delete()
+                    if (apk.exists()) apk.delete()
                     if (!tmp.renameTo(apk)) { tmp.copyTo(apk, true); tmp.delete() }
+                    cleanApks(app, apk.name)
                 }
                 _state.value = _state.value.copy(
                     busy = false, readyCode = rCode, readyName = rName, readyApkPath = apk.absolutePath, showPrompt = true,

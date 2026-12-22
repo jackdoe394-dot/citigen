@@ -1287,22 +1287,51 @@ fun NewspapersSearchScreen(
                         modifier = Modifier.fillMaxWidth(),
                     )
                     Spacer(modifier = Modifier.height(6.dp))
-                    Text("Discovery engine", style = MaterialTheme.typography.labelSmall)
                     Row(
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
                         modifier = Modifier.horizontalScroll(rememberScrollState()),
                     ) {
-                        NewsDiscoveryEngine.entries.forEach { engine ->
-                            FilterChip(
-                                selected = state.engine == engine,
-                                onClick = {
-                                    viewModel.setEngine(engine)
-                                    selectedPaperId = null
-                                    selectedTopic = NewsTopicSpec.allTopic
+                        NewsFilterDropdown(
+                            label = "Feeds: ${state.engine.label}",
+                            selected = true,
+                            options = NewsDiscoveryEngine.entries.map { it to it.label },
+                            onSelect = { engine ->
+                                viewModel.setEngine(engine)
+                                selectedPaperId = null
+                                selectedTopic = NewsTopicSpec.allTopic
+                            },
+                        )
+                        if (state.engine == NewsDiscoveryEngine.FEEDS) {
+                            val filteredPapers = state.newspapers.filter { selectedRegion == NewsRegion.ALL || it.region == selectedRegion }
+                            val curPaper = filteredPapers.firstOrNull { it.id == selectedPaperId }?.name ?: "All"
+                            NewsFilterDropdown(
+                                label = "Paper: $curPaper",
+                                selected = selectedPaperId != null,
+                                options = listOf<Pair<String?, String>>(null to "All Papers") + filteredPapers.map { it.id to it.name },
+                                onSelect = { nextId ->
+                                    selectedPaperId = nextId
+                                    if (nextId != null) viewModel.requestNewspaperRefresh(nextId)
                                 },
-                                label = { Text(engine.label, style = MaterialTheme.typography.labelSmall) },
                             )
                         }
+                        NewsFilterDropdown(
+                            label = if (selectedRegion == NewsRegion.ALL) "Region: All" else "Region: ${selectedRegion.label}",
+                            selected = selectedRegion != NewsRegion.ALL,
+                            options = NewsRegion.entries.map { it to it.label },
+                            onSelect = { region ->
+                                selectedRegion = region
+                                if (selectedPaperId != null && state.newspapers.none { it.id == selectedPaperId && (region == NewsRegion.ALL || it.region == region) }) {
+                                    selectedPaperId = null
+                                }
+                                viewModel.requestRegionRefresh(region)
+                            },
+                        )
+                        NewsFilterDropdown(
+                            label = if (selectedTopic == NewsTopicSpec.allTopic) "Topic: All" else "Topic: ${selectedTopic.label}",
+                            selected = selectedTopic != NewsTopicSpec.allTopic,
+                            options = state.topics.map { it to it.label },
+                            onSelect = { selectedTopic = it },
+                        )
                     }
                     if (state.engine != NewsDiscoveryEngine.FEEDS) {
                         Spacer(modifier = Modifier.height(6.dp))
@@ -1335,54 +1364,6 @@ fun NewspapersSearchScreen(
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
-                    Spacer(modifier = Modifier.height(8.dp))
-                    if (state.engine == NewsDiscoveryEngine.FEEDS) {
-                        Row(
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            modifier = Modifier.horizontalScroll(rememberScrollState()),
-                        ) {
-                            FilterChip(
-                                selected = selectedPaperId == null &&
-                                    selectedTopic == NewsTopicSpec.allTopic &&
-                                    selectedRegion == NewsRegion.ALL &&
-                                    searchQuery.isBlank(),
-                                onClick = {
-                                    selectedPaperId = null
-                                    selectedTopic = NewsTopicSpec.allTopic
-                                    selectedRegion = NewsRegion.ALL
-                                    searchQuery = ""
-                                },
-                                label = { Text("All") },
-                            )
-                            state.newspapers.filter { selectedRegion == NewsRegion.ALL || it.region == selectedRegion }.forEach { paper ->
-                                FilterChip(
-                                    selected = selectedPaperId == paper.id,
-                                    onClick = {
-                                        val nextId = if (selectedPaperId == paper.id) null else paper.id
-                                selectedPaperId = nextId
-                                if (nextId != null) viewModel.requestNewspaperRefresh(nextId)
-                                    },
-                                    label = { Text(paper.name) },
-                                )
-                            }
-                        }
-                        Spacer(modifier = Modifier.height(8.dp))
-                    }
-                    // Region and topic chips are deliberately the last controls:
-                    // the fetched article list must start immediately below them.
-                    FlipboardFilterChips(
-                        topics = state.topics,
-                        selectedRegion = selectedRegion,
-                        onSelectRegion = { region ->
-                            selectedRegion = region
-                            if (selectedPaperId != null && state.newspapers.none { it.id == selectedPaperId && (region == NewsRegion.ALL || it.region == region) }) {
-                                selectedPaperId = null
-                            }
-                            viewModel.requestRegionRefresh(region)
-                        },
-                        selectedTopic = selectedTopic,
-                        onSelectTopic = { selectedTopic = it },
-                    )
                     if (state.refreshingAll) {
                         Spacer(modifier = Modifier.height(8.dp))
                         LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
