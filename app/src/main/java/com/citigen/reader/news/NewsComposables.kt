@@ -110,7 +110,7 @@ import kotlin.math.absoluteValue
 
 private data class QuickNewsCategory(val label: String, val topic: NewsTopicSpec)
 
-private enum class NewsViewMode { FLIP, LIST, MAGAZINE }
+private enum class NewsViewMode { FLIP, LIST, MAGAZINE, PRESSREADER }
 
 @Composable
 fun SearchNewspapersButton(
@@ -1123,6 +1123,17 @@ fun NewspapersSearchScreen(
                 viewModel = viewModel,
                 modifier = Modifier.fillMaxSize(),
             )
+        } else if (viewMode == NewsViewMode.PRESSREADER) {
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(innerPadding)
+                    .padding(horizontal = 16.dp),
+            ) {
+                NewsViewModeRow(selected = viewMode, onSelect = { viewMode = it })
+                Spacer(Modifier.height(6.dp))
+                PressReaderWebView(modifier = Modifier.fillMaxSize())
+            }
         } else if (viewMode == NewsViewMode.FLIP) {
             Column(
                 modifier = Modifier
@@ -2067,6 +2078,7 @@ private fun NewsViewModeRow(
         listOf(
             Triple(NewsViewMode.LIST, "List", Icons.Rounded.List),
             Triple(NewsViewMode.MAGAZINE, "Grid", Icons.Rounded.GridView),
+            Triple(NewsViewMode.PRESSREADER, "PressReader", Icons.Rounded.Newspaper),
         ).forEach { (mode, label, icon) ->
             FilterChip(
                 selected = selected == mode,
