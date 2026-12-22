@@ -39,6 +39,12 @@ data class RadioUiState(
     val query: String = "",
     val selectedTag: String? = null,
     val countryCode: String? = null,
+    val selectedLanguage: String? = null,
+    val sortOrder: String = "clicktrend",
+    val discoverTop: Boolean = false,
+    val nextOffset: Int = 0,
+    val hasMore: Boolean = false,
+    val isLoadingMore: Boolean = false,
     val showFavoritesOnly: Boolean = false,
     val isSearching: Boolean = false,
     val stations: List<RadioStation> = emptyList(),
@@ -219,6 +225,87 @@ class RadioViewModel(application: Application) : AndroidViewModel(application) {
         search()
     }
 
+    fun setLanguage(language: String?) {
+        _uiState.update { it.copy(selectedLanguage = language, showFavoritesOnly = false) }
+        search()
+    }
+
+    fun setSortOrder(order: String) {
+        _uiState.update { it.copy(sortOrder = order, showFavoritesOnly = false) }
+        val cur = _uiState.value
+        if (cur.discoverTop || hasActiveSearchFilters(cur)) search()
+    }
+
+    fun setDiscoverTop(enabled: Boolean) {
+        _uiState.update { it.copy(discoverTop = enabled, showFavoritesOnly = false) }
+        if (enabled) search() else if (!hasActiveSearchFilters(_uiState.value)) loadSomaFm()
+    }
+
+    fun showCurated() {
+        _uiState.update {
+            it.copy(
+                query = "",
+                selectedTag = null,
+                countryCode = null,
+                selectedLanguage = null,
+                discoverTop = false,
+                showFavoritesOnly = false,
+            )
+        }
+        loadSomaFm()
+    }
+
+    private fun hasActiveSearchFilters(s: RadioUiState): Boolean =
+        s.query.isNotBlank() || s.selectedTag != null || s.countryCode != null || s.selectedLanguage != null
+
+    fun loadMore() {
+        val state = _uiState.value
+        if (state.isSearching || state.isLoadingMore || !state.hasMore || state.showFavoritesOnly) return
+        val pageSize = 30
+        val offset = state.nextOffset
+        searchJob?.cancel()
+        searchJob = viewModelScope.launch {
+            _uiState.update { it.copy(isLoadingMore = true, statusBanner = null) }
+            repository.searchStations(
+                query = state.query,
+                tag = state.selectedTag,
+                countryCode = state.countryCode,
+                language = state.selectedLanguage,
+                sortOrder = state.sortOrder,
+                offset = offset,
+                limit = pageSize,
+            ).fold(
+                onSuccess = { list ->
+                    _uiState.update { cur ->
+                        val ids = cur.stations.mapTo(HashSet()) { it.id }
+                        val keys = cur.stations.mapTo(HashSet()) {
+                            it.name.lowercase(java.util.Locale.ROOT) + "|" + it.countryCode.uppercase(java.util.Locale.ROOT)
+                        }
+                        val added = list.filter { st ->
+                            st.id !in ids &&
+                                (st.name.lowercase(java.util.Locale.ROOT) + "|" + st.countryCode.uppercase(java.util.Locale.ROOT)) !in keys
+                        }
+                        cur.copy(
+                            isLoadingMore = false,
+                            stations = cur.stations + added,
+                            nextOffset = offset + pageSize,
+                            hasMore = added.isNotEmpty() && list.size >= pageSize / 2,
+                        )
+                    }
+                },
+                onFailure = { err ->
+                    if (err is CancellationException) throw err
+                    _uiState.update {
+                        it.copy(
+                            isLoadingMore = false,
+                            statusBanner = err.message ?: "Failed to load more stations.",
+                        )
+                    }
+                },
+            )
+        }
+    }
+
     fun setShowFavoritesOnly(enabled: Boolean) {
         _uiState.update { it.copy(showFavoritesOnly = enabled) }
     }
@@ -254,6 +341,10 @@ class RadioViewModel(application: Application) : AndroidViewModel(application) {
                         it.copy(
                             isSearching = false,
                             stations = list + RadioQualityHelper.radioParadiseLosslessStations(),
+                            discoverTop = false,
+                            nextOffset = 0,
+                            hasMore = false,
+                            isLoadingMore = false,
                         )
                     }
                 },
@@ -264,6 +355,10 @@ class RadioViewModel(application: Application) : AndroidViewModel(application) {
                         it.copy(
                             isSearching = false,
                             stations = repository.curatedFallbackStations(),
+                            discoverTop = false,
+                            nextOffset = 0,
+                            hasMore = false,
+                            isLoadingMore = false,
                             statusBanner = "Using built-in stations (${err.message ?: "directory unavailable"}).",
                         )
                     }
@@ -280,15 +375,19 @@ class RadioViewModel(application: Application) : AndroidViewModel(application) {
             scrapeAndPlayUrl(typed)
             return
         }
-        if (state.query.isBlank() && state.selectedTag == null && state.countryCode == null) {
+        if (!state.discoverTop && !hasActiveSearchFilters(state)) {
             loadSomaFm()
             return
         }
+        val pageSize = 30
         searchJob?.cancel()
         searchJob = viewModelScope.launch {
             _uiState.update {
                 it.copy(
                     isSearching = true,
+                    isLoadingMore = false,
+                    nextOffset = 0,
+                    hasMore = false,
                     showFavoritesOnly = false,
                     statusBanner = null,
                 )
@@ -297,16 +396,27 @@ class RadioViewModel(application: Application) : AndroidViewModel(application) {
                 query = state.query,
                 tag = state.selectedTag,
                 countryCode = state.countryCode,
-                limit = 30,
+                language = state.selectedLanguage,
+                sortOrder = state.sortOrder,
+                offset = 0,
+                limit = pageSize,
             ).fold(
                 onSuccess = { list ->
-                    _uiState.update { it.copy(isSearching = false, stations = list) }
+                    _uiState.update {
+                        it.copy(
+                            isSearching = false,
+                            stations = list,
+                            nextOffset = pageSize,
+                            hasMore = list.size >= (pageSize * 2 / 3),
+                        )
+                    }
                 },
                 onFailure = { err ->
                     if (err is CancellationException) throw err
                     _uiState.update {
                         it.copy(
                             isSearching = false,
+                            hasMore = false,
                             statusBanner = err.message ?: "Radio directory search failed.",
                         )
                     }
@@ -316,6 +426,7 @@ class RadioViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun playStation(station: RadioStation) {
+        viewModelScope.launch { repository.recordStationClick(station.id) }
         failoverJob?.cancel()
         retryCycleCount = 0
         currentUrlIndex = 0

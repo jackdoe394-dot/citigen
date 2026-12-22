@@ -33,6 +33,10 @@ data class RadioStation(
 class RadioRepository {
     private val json = Json { ignoreUnknownKeys = true; coerceInputValues = true }
 
+    @Volatile
+    private var dynamicMirrors: List<String> = emptyList()
+    private val searchCache = java.util.concurrent.ConcurrentHashMap<String, Pair<Long, List<RadioStation>>>()
+
     private val radioBrowserMirrors = listOf(
         "https://de1.api.radio-browser.info",
         "https://fi1.api.radio-browser.info",
@@ -117,18 +121,34 @@ class RadioRepository {
         tag: String? = null,
         countryCode: String? = null,
         limit: Int = 30,
+        language: String? = null,
+        sortOrder: String = "clicktrend",
+        offset: Int = 0,
     ): Result<List<RadioStation>> = withContext(Dispatchers.IO) {
         runCatching {
+            val allowedOrders = setOf("clicktrend", "clickcount", "votes", "bitrate", "name")
+            val order = if (sortOrder in allowedOrders) sortOrder else "clicktrend"
+            val reverse = order != "name"
+            val safeOffset = offset.coerceAtLeast(0)
+            val cacheKey = "${query.trim().lowercase(Locale.ROOT)}|${tag.orEmpty().trim().lowercase(Locale.ROOT)}|${countryCode.orEmpty().trim().uppercase(Locale.ROOT)}|${language.orEmpty().trim().lowercase(Locale.ROOT)}|$order|$safeOffset|$limit"
+            val now = System.currentTimeMillis()
+            searchCache[cacheKey]?.let { (ts, cached) ->
+                if (now - ts < CACHE_TTL_MS) return@runCatching cached
+            }
             val params = buildList {
                 add("hidebroken=true")
                 add("lastcheckok=1")
-                add("order=clicktrend")
-                add("reverse=true")
+                add("order=$order")
+                add("reverse=$reverse")
                 add("limit=${(limit * 2).coerceIn(10, 80)}")
+                if (safeOffset > 0) add("offset=$safeOffset")
                 if (query.isNotBlank()) add("name=${encode(query.trim())}")
                 if (!tag.isNullOrBlank()) add("tag=${encode(tag.trim().lowercase(Locale.ROOT))}")
                 if (!countryCode.isNullOrBlank()) {
                     add("countrycode=${encode(countryCode.trim().uppercase(Locale.ROOT))}")
+                }
+                if (!language.isNullOrBlank()) {
+                    add("language=${encode(language.trim().lowercase(Locale.ROOT))}")
                 }
             }.joinToString("&")
 
@@ -204,7 +224,18 @@ class RadioRepository {
                     )
                 }
                 .take(limit)
+                .also { list ->
+                    if (list.isNotEmpty()) {
+                        if (searchCache.size >= 24) searchCache.clear()
+                        searchCache[cacheKey] = now to list
+                    }
+                }
         }
+    }
+
+    suspend fun recordStationClick(stationUuid: String) = withContext(Dispatchers.IO) {
+        if (!UUID_REGEX.matches(stationUuid)) return@withContext
+        runCatching { fetchWithMirrorFailover("/json/url/$stationUuid") }
     }
 
     /**
@@ -501,7 +532,7 @@ class RadioRepository {
 
     private suspend fun fetchWithMirrorFailover(pathAndQuery: String): String {
         var lastError: Throwable? = null
-        for (base in radioBrowserMirrors) {
+        for (base in (dynamicMirrors + radioBrowserMirrors).distinct()) {
             val attempt = runCatching {
                 PublicBookHttp.get(
                     url = "$base$pathAndQuery",
@@ -514,7 +545,45 @@ class RadioRepository {
             if (attempt.isSuccess) return attempt.getOrThrow()
             lastError = attempt.exceptionOrNull()
         }
+        val tried = (dynamicMirrors + radioBrowserMirrors).toSet()
+        val discovered = discoverMirrors().filterNot { it in tried }
+        if (discovered.isNotEmpty()) {
+            dynamicMirrors = discovered
+            for (base in discovered) {
+                val attempt = runCatching {
+                    PublicBookHttp.get(
+                        url = "$base$pathAndQuery",
+                        headers = mapOf(
+                            "User-Agent" to PublicBookHttp.USER_AGENT,
+                            "Accept" to "application/json",
+                        ),
+                    )
+                }
+                if (attempt.isSuccess) return attempt.getOrThrow()
+                lastError = attempt.exceptionOrNull()
+            }
+        }
         throw IllegalStateException("All Radio Browser mirrors failed", lastError)
+    }
+
+    private suspend fun discoverMirrors(): List<String> {
+        val raw = runCatching {
+            PublicBookHttp.get(
+                url = "https://all.api.radio-browser.info/json/servers",
+                headers = mapOf(
+                    "User-Agent" to PublicBookHttp.USER_AGENT,
+                    "Accept" to "application/json",
+                ),
+            )
+        }.getOrNull() ?: return emptyList()
+        return runCatching {
+            json.parseToJsonElement(raw).jsonArray
+                .mapNotNull { el -> runCatching { el.jsonObject.text("name")?.trim() }.getOrNull() }
+                .filter { it.endsWith(".api.radio-browser.info") && !it.contains("/") && !it.contains(" ") }
+                .map { "https://$it" }
+                .distinct()
+                .take(5)
+        }.getOrDefault(emptyList())
     }
 
     private fun JsonObject.text(key: String): String? =
@@ -524,6 +593,8 @@ class RadioRepository {
         URLEncoder.encode(value, StandardCharsets.UTF_8.name())
 
     private companion object {
+        const val CACHE_TTL_MS = 10 * 60 * 1000L
+        val UUID_REGEX = Regex("^[0-9a-fA-F-]{32,36}$")
         const val MAX_PLAYLIST_BYTES = 2 * 1024 * 1024
         const val MAX_IMPORTED_STATIONS = 200
         val PLS_FILE_REGEX = Regex("""^File(\d+)\s*=\s*(.+)$""", RegexOption.IGNORE_CASE)

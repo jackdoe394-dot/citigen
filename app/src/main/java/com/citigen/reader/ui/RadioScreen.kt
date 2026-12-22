@@ -1,6 +1,15 @@
 @file:OptIn(ExperimentalMaterial3Api::class)
 
 package com.citigen.reader.ui
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.height
 
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -200,7 +209,7 @@ fun RadioScreen(
                                     text = if (state.showFavoritesOnly) {
                                         "No favorite stations saved yet. Tap the heart icon on any station to save it."
                                     } else {
-                                        "No stations found for this filter. Try another name, genre, or country."
+                                        "No stations found for this filter. Try another name, country, language, or genre."
                                     },
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -228,6 +237,36 @@ fun RadioScreen(
                                     onToggleFavorite = { viewModel.toggleFavorite(station) },
                                 )
                             }
+                            if (!state.showFavoritesOnly && (state.hasMore || state.isLoadingMore)) {
+                                item(key = "load_more_stations") {
+                                    Box(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .padding(vertical = 8.dp),
+                                        contentAlignment = Alignment.Center,
+                                    ) {
+                                        if (state.isLoadingMore) {
+                                            CircularProgressIndicator(
+                                                modifier = Modifier.size(24.dp),
+                                                strokeWidth = 2.dp,
+                                            )
+                                        } else {
+                                            OutlinedButton(
+                                                onClick = { viewModel.loadMore() },
+                                                modifier = Modifier.height(36.dp),
+                                                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 0.dp),
+                                            ) {
+                                                Text(
+                                                    text = "Load more stations",
+                                                    style = MaterialTheme.typography.labelMedium,
+                                                    maxLines = 1,
+                                                    softWrap = false,
+                                                )
+                                            }
+                                        }
+                                    }
+                                }
+                            }
                         }
                     }
                 }
@@ -240,13 +279,68 @@ private fun RadioFilterHeader(
     state: RadioUiState,
     viewModel: RadioViewModel,
 ) {
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    val favSelected = state.showFavoritesOnly
+    val discoverSelected = !state.showFavoritesOnly && (
+        state.discoverTop ||
+            state.query.isNotBlank() ||
+            state.selectedTag != null ||
+            state.countryCode != null ||
+            state.selectedLanguage != null
+        )
+    val curatedSelected = !favSelected && !discoverSelected
+
+    val countryOptions = buildList<Pair<String?, String>> {
+        if (radioCountries.none { it.first.isNullOrBlank() }) add(null to "All Countries")
+        radioCountries.forEach { (code, label) ->
+            add((if (code.isNullOrBlank()) null else code) to label)
+        }
+    }
+    val tagOptions = buildList<Pair<String?, String>> {
+        if (radioTags.none { it.first.isNullOrBlank() }) add(null to "All Genres")
+        radioTags.forEach { (tag, label) ->
+            add((if (tag.isNullOrBlank()) null else tag) to label)
+        }
+    }
+    val langOptions = listOf<Pair<String?, String>>(
+        null to "All Languages",
+        "romanian" to "Romanian",
+        "english" to "English",
+        "french" to "French",
+        "german" to "German",
+        "spanish" to "Spanish",
+        "italian" to "Italian",
+        "portuguese" to "Portuguese",
+        "dutch" to "Dutch",
+        "polish" to "Polish",
+        "greek" to "Greek",
+        "hungarian" to "Hungarian",
+    )
+    val sortOptions = listOf(
+        "clicktrend" to "Trending",
+        "clickcount" to "Popular",
+        "votes" to "Voted",
+        "bitrate" to "Bitrate",
+        "name" to "A-Z",
+    )
+
+    val countryLabel = state.countryCode?.let { c ->
+        countryOptions.firstOrNull { it.first == c }?.second ?: c
+    } ?: "Country"
+    val langLabel = state.selectedLanguage?.let { l ->
+        langOptions.firstOrNull { it.first == l }?.second ?: l
+    } ?: "Lang"
+    val genreLabel = state.selectedTag?.let { t ->
+        tagOptions.firstOrNull { it.first == t }?.second ?: t
+    } ?: "Genre"
+    val sortLabel = sortOptions.firstOrNull { it.first == state.sortOrder }?.second ?: "Sort"
+
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
         OutlinedTextField(
             value = state.query,
             onValueChange = viewModel::setQuery,
-            placeholder = { Text("Search stations by name (e.g. FIP, Jazz, România)…") },
+            placeholder = { Text("Search name, tag, or stream URL…", maxLines = 1, overflow = TextOverflow.Ellipsis) },
             singleLine = true,
-            shape = RoundedCornerShape(16.dp),
+            shape = RoundedCornerShape(14.dp),
             modifier = Modifier.fillMaxWidth(),
             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
             keyboardActions = KeyboardActions(onSearch = { viewModel.search() }),
@@ -264,84 +358,103 @@ private fun RadioFilterHeader(
             },
         )
 
-        // Country + Favorites row
         Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .horizontalScroll(rememberScrollState()),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            modifier = Modifier.fillMaxWidth(),
         ) {
-            Surface(
-                onClick = { viewModel.setShowFavoritesOnly(!state.showFavoritesOnly) },
-                shape = RoundedCornerShape(999.dp),
-                color = if (state.showFavoritesOnly) {
-                    ModernTokens.AccentBlue.copy(alpha = 0.22f)
-                } else {
-                    ModernTokens.CardSurface
-                },
-                contentColor = if (state.showFavoritesOnly) {
-                    ModernTokens.AccentBlue
-                } else {
-                    ModernTokens.TextPrimary
-                },
-                border = BorderStroke(
-                    1.dp,
-                    if (state.showFavoritesOnly) ModernTokens.AccentBlue else ModernTokens.SubtleBorder,
-                ),
-            ) {
-                Text(
-                    text = "Favorites (${state.favoriteStations.size})",
-                    style = MaterialTheme.typography.labelMedium,
-                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 7.dp),
-                )
-            }
-
-            radioCountries.forEach { (code, label) ->
-                val selected = !state.showFavoritesOnly && state.countryCode == code
+            listOf(
+                Triple("Curated", curatedSelected, 0.95f) to { viewModel.showCurated() },
+                Triple("Discover", discoverSelected, 0.95f) to { viewModel.setDiscoverTop(true) },
+                Triple("Favorites (${state.favoriteStations.size})", favSelected, 1.15f) to { viewModel.setShowFavoritesOnly(true) },
+            ).forEach { (meta, onClick) ->
+                val (label, selected, w) = meta
                 Surface(
-                    onClick = { viewModel.setCountry(code) },
+                    onClick = onClick,
                     shape = RoundedCornerShape(999.dp),
                     color = if (selected) ModernTokens.AccentBlue.copy(alpha = 0.22f) else ModernTokens.CardSurface,
                     contentColor = if (selected) ModernTokens.AccentBlue else ModernTokens.TextPrimary,
-                    border = BorderStroke(
-                        1.dp,
-                        if (selected) ModernTokens.AccentBlue else ModernTokens.SubtleBorder,
-                    ),
+                    border = BorderStroke(1.dp, if (selected) ModernTokens.AccentBlue else ModernTokens.SubtleBorder),
+                    modifier = Modifier.weight(w).height(32.dp),
                 ) {
-                    Text(
-                        text = label,
-                        style = MaterialTheme.typography.labelMedium,
-                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 7.dp),
-                    )
+                    Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(horizontal = 6.dp)) {
+                        Text(
+                            text = label,
+                            style = MaterialTheme.typography.labelMedium,
+                            maxLines = 1,
+                            softWrap = false,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
                 }
             }
         }
 
-        // Genre tags row
         Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .horizontalScroll(rememberScrollState()),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
         ) {
-            radioTags.forEach { (tag, label) ->
-                val selected = !state.showFavoritesOnly && state.selectedTag == tag
-                Surface(
-                    onClick = { viewModel.setTag(if (selected) null else tag) },
-                    shape = RoundedCornerShape(999.dp),
-                    color = if (selected) ModernTokens.AccentBlue.copy(alpha = 0.22f) else ModernTokens.CardSurface,
-                    contentColor = if (selected) ModernTokens.AccentBlue else ModernTokens.TextPrimary,
-                    border = BorderStroke(
-                        1.dp,
-                        if (selected) ModernTokens.AccentBlue else ModernTokens.SubtleBorder,
-                    ),
-                ) {
-                    Text(
-                        text = label,
-                        style = MaterialTheme.typography.labelMedium,
-                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 7.dp),
-                    )
-                }
+            RadioFilterDropdown(
+                label = countryLabel,
+                selected = !state.showFavoritesOnly && state.countryCode != null,
+                options = countryOptions,
+                onSelect = { viewModel.setCountry(it) },
+            )
+            RadioFilterDropdown(
+                label = langLabel,
+                selected = !state.showFavoritesOnly && state.selectedLanguage != null,
+                options = langOptions,
+                onSelect = { viewModel.setLanguage(it) },
+            )
+            RadioFilterDropdown(
+                label = genreLabel,
+                selected = !state.showFavoritesOnly && state.selectedTag != null,
+                options = tagOptions,
+                onSelect = { viewModel.setTag(it) },
+            )
+            RadioFilterDropdown(
+                label = sortLabel,
+                selected = !state.showFavoritesOnly && state.sortOrder != "clicktrend",
+                options = sortOptions,
+                onSelect = { viewModel.setSortOrder(it) },
+            )
+        }
+    }
+}
+
+@Composable
+private fun <T> RadioFilterDropdown(
+    label: String,
+    selected: Boolean,
+    options: List<Pair<T, String>>,
+    onSelect: (T) -> Unit,
+) {
+    var expanded by remember { mutableStateOf(false) }
+    Box {
+        Surface(
+            onClick = { expanded = true },
+            shape = RoundedCornerShape(8.dp),
+            color = if (selected) ModernTokens.AccentBlue.copy(alpha = 0.22f) else ModernTokens.CardSurface,
+            contentColor = if (selected) ModernTokens.AccentBlue else ModernTokens.TextPrimary,
+            border = BorderStroke(1.dp, if (selected) ModernTokens.AccentBlue else ModernTokens.SubtleBorder),
+            modifier = Modifier.height(32.dp),
+        ) {
+            Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(horizontal = 9.dp)) {
+                Text(
+                    text = "$label ▾",
+                    style = MaterialTheme.typography.labelSmall,
+                    maxLines = 1,
+                    softWrap = false,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.widthIn(max = 96.dp),
+                )
+            }
+        }
+        DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+            options.forEach { (value, title) ->
+                DropdownMenuItem(
+                    text = { Text(title, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                    onClick = { expanded = false; onSelect(value) },
+                )
             }
         }
     }
@@ -405,6 +518,8 @@ private fun RadioStationCard(
                         text = subtitle,
                         style = MaterialTheme.typography.labelSmall,
                         color = if (isActive) ModernTokens.AccentBlue else MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
                     )
                 }
                 if (station.tags.isNotEmpty()) {
