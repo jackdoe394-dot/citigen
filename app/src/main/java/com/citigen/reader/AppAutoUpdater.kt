@@ -165,7 +165,7 @@ object AppAutoUpdater {
         return try {
             if (c.responseCode !in 200..299) error("HTTP ${c.responseCode}")
             val md = MessageDigest.getInstance("SHA-256")
-            c.inputStream().use { inp -> dest.outputStream().use { out -> val b = ByteArray(16384); while (true) { val n = inp.read(b); if (n <= 0) break; md.update(b, 0, n); out.write(b, 0, n) } } }
+            c.getInputStream().use { inp -> dest.outputStream().use { out -> val b = ByteArray(16384); while (true) { val n = inp.read(b); if (n <= 0) break; md.update(b, 0, n); out.write(b, 0, n) } } }
             md.digest().joinToString("") { "%02x".format(it) }
         } finally { c.disconnect() }
     }
