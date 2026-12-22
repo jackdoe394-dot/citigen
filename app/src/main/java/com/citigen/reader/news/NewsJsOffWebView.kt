@@ -38,7 +38,8 @@ fun NewsJsOffWebView(url: String, modifier: Modifier = Modifier) {
         modifier = modifier,
         factory = { ctx ->
             WebView(ctx).apply {
-                CookieManager.getInstance().apply { removeAllCookies(null); setAcceptThirdPartyCookies(this@apply, false) }
+                val wv = this
+                CookieManager.getInstance().apply { removeAllCookies(null); setAcceptThirdPartyCookies(wv, false) }
                 settings.apply {
                     javaScriptEnabled = false; domStorageEnabled = false; loadsImagesAutomatically = true
                     useWideViewPort = true; loadWithOverviewMode = true; builtInZoomControls = true
@@ -59,11 +60,7 @@ fun NewsJsOffWebView(url: String, modifier: Modifier = Modifier) {
 fun NewsFallbackBanner(articleUrl: String, onOpenJsOff: () -> Unit, onOpenBrowser: () -> Unit) {
     val ctx = LocalContext.current
     Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp)) {
-        Text(
-            text = "Reader extraction was incomplete (feed summary).",
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
+        Text("Reader extraction was incomplete (feed summary).", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
             if (articleUrl.isNotBlank()) {
                 TextButton(onClick = onOpenJsOff) { Text("JS-Off Web") }

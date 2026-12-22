@@ -1765,7 +1765,7 @@ fun NewspaperArticleReaderScreen(
                         Column(modifier = Modifier.padding(16.dp)) {
                             Text(text = error, style = MaterialTheme.typography.bodyMedium)
                             Spacer(modifier = Modifier.height(8.dp))
-                            NewsFallbackBanner(articleUrl, { jsOffWebMode = true }, onOpenBrowser)
+                            NewsFallbackBanner(readerArticleUrl, { jsOffWebMode = true }, onOpenBrowser)
                         }
                     }
                 }
@@ -1790,7 +1790,7 @@ fun NewspaperArticleReaderScreen(
                     )
                 }
                 if (state.isFallbackSummary && !jsOffWebMode) {
-                    NewsFallbackBanner(articleUrl, { jsOffWebMode = true }, onOpenBrowser)
+                    NewsFallbackBanner(readerArticleUrl, { jsOffWebMode = true }, onOpenBrowser)
                 }
                 if (jsOffWebMode && readerArticleUrl.isNotBlank()) {
                     NewsJsOffWebView(url = readerArticleUrl, modifier = Modifier.fillMaxSize())
