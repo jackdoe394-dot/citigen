@@ -254,10 +254,7 @@ fun StandaloneAiScreen(
                             IconButton(onClick = {
                                 val prevQ = messages.getOrNull(index - 1)?.takeIf { it.isUser }?.text
                                 val label = msg.engineLabel ?: activeEngineLabel
-                                noteDraft = Triple((prevQ ?: msg.text).take(60), if (prevQ != null) "Q: $prevQ
-
-A ($label):
-${msg.text}" else msg.text, label)
+                                noteDraft = Triple((prevQ ?: msg.text).take(60), if (prevQ != null) "Q: $prevQ\n\nA ($label):\n${msg.text}" else msg.text, label)
                             }, modifier = Modifier.size(28.dp)) {
                                 Icon(Icons.Filled.BookmarkAdd, contentDescription = "Save note", tint = emerald, modifier = Modifier.size(16.dp))
                             }
