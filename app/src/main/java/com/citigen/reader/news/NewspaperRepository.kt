@@ -1,5 +1,7 @@
 package com.citigen.reader.news
 
+import java.io.InputStream
+
 import android.content.Context
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -394,6 +396,18 @@ class NewspaperRepository(context: Context) {
                 writeFeeds(updated)
             }
             added
+        }
+    }
+
+    suspend fun importOpml(input: InputStream): Result<OpmlImportResult> = withContext(Dispatchers.IO) {
+        runCatching {
+            val existing = _newspapers.value.mapTo(HashSet()) { GlobalNewsFeedCatalog.normalizeRssUrl(it.feedUrl) }
+            val parsed = OpmlFeedImporter.parse(input, existing)
+            val added = addNewspapers(parsed.feeds).getOrThrow()
+            OpmlImportResult(
+                feeds = added,
+                skippedDuplicates = parsed.skippedDuplicates + (parsed.feeds.size - added.size),
+            )
         }
     }
 

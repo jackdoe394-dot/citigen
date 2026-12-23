@@ -1,5 +1,7 @@
 package com.citigen.reader.news
-import androidx.compose.foundation.layout.heightIn
+
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.activity.compose.rememberLauncherForActivityResultimport androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.material.icons.rounded.RssFeed
 
@@ -297,6 +299,7 @@ fun AddNewspaperDialog(
         selectors: NewsSelectors,
         resolvedFeedUrl: String?,
     ) -> Unit,
+    onImportOpml: (() -> Unit)? = null,
 ) {
     var name by remember { mutableStateOf("") }
     var url by remember { mutableStateOf("") }
@@ -326,6 +329,9 @@ fun AddNewspaperDialog(
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
+                if (onImportOpml != null) {
+                    TextButton(onClick = onImportOpml) { Text("Import OPML") }
+                }
                 LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     items(items = NewsSourceKind.entries, key = { it.name }) { kind ->
                         FilterChip(
@@ -1444,6 +1450,26 @@ fun NewspapersSearchScreen(
             )
         }
         if (showAddDialog) {
+            val opmlCtx = LocalContext.current
+            val opmlPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+                if (uri != null) {
+                    val stream = opmlCtx.contentResolver.openInputStream(uri)
+                    if (stream != null) {
+                        viewModel.importOpml(stream) { res ->
+                            res.onSuccess { r ->
+                                Toast.makeText(
+                                    opmlCtx,
+                                    "Imported ${r.feeds.size} feeds, skipped ${r.skippedDuplicates} duplicates",
+                                    Toast.LENGTH_LONG,
+                                ).show()
+                                showAddDialog = false
+                            }.onFailure {
+                                Toast.makeText(opmlCtx, "OPML import failed", Toast.LENGTH_SHORT).show()
+                            }
+                        }
+                    }
+                }
+            }
             AddNewspaperDialog(
                 onDismiss = { showAddDialog = false },
                 onCheck = { sourceUrl, sourceKind, selectors, onResult ->
@@ -1461,6 +1487,7 @@ fun NewspapersSearchScreen(
                         resolvedUrl,
                     )
                 },
+                onImportOpml = { opmlPicker.launch(arrayOf("text/xml", "application/xml", "text/x-opml", "*/*")) },
             )
         }
 

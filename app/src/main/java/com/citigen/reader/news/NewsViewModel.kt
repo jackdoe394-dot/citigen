@@ -1,5 +1,7 @@
 package com.citigen.reader.news
 
+import java.io.InputStream
+
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -350,6 +352,19 @@ class NewsViewModel(
                 },
                 onFailure = { _messages.emit(it.message ?: "Retry failed") },
             )
+        }
+    }
+
+    fun importOpml(
+        input: InputStream,
+        onResult: (Result<OpmlImportResult>) -> Unit,
+    ) {
+        viewModelScope.launch {
+            val res = repository.importOpml(input)
+            if (res.getOrNull()?.feeds?.isNotEmpty() == true) {
+                refreshAll()
+            }
+            onResult(res)
         }
     }
 
