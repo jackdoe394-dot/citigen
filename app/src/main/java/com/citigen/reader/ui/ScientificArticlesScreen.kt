@@ -1,6 +1,28 @@
 @file:OptIn(ExperimentalMaterial3Api::class)
 
 package com.citigen.reader.ui
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material.icons.filled.ArrowDropDown
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Folder
+import androidx.compose.material.icons.filled.VpnKey
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
+import androidx.compose.ui.input.nestedscroll.NestedScrollSource
+import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.layout.onSizeChanged
+import kotlin.math.roundToInt
 
 import android.content.ActivityNotFoundException
 import android.content.Intent
@@ -156,100 +178,61 @@ fun ScientificArticlesScreen(
     }
 
     val appTheme = LocalAppTheme.current
+    var sortMode by remember { mutableStateOf(ScienceSortMode.RELEVANCE) }
+    var showApiMenu by remember { mutableStateOf(false) }
+    var headerH by remember { mutableStateOf(0) }
+    var headerCol by remember { mutableStateOf(0f) }
+    LaunchedEffect(state.results.isEmpty(), state.isSearching) { if (state.results.isEmpty() || state.isSearching) headerCol = 0f }
+    LaunchedEffect(state.downloadedOnly) { if (state.downloadedOnly) viewModel.setDownloadedOnly(false) }
+    val headerScroll = remember {
+        object : NestedScrollConnection {
+            override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
+                if (headerH <= 0 || available.y >= 0f || headerCol >= headerH) return Offset.Zero
+                val next = (headerCol - available.y).coerceIn(0f, headerH.toFloat())
+                return Offset(0f, headerCol - next).also { headerCol = next }
+            }
+            override fun onPostScroll(consumed: Offset, available: Offset, source: NestedScrollSource): Offset {
+                if (headerH <= 0 || available.y <= 0f || headerCol <= 0f) return Offset.Zero
+                val next = (headerCol - available.y).coerceIn(0f, headerH.toFloat())
+                return Offset(0f, headerCol - next).also { headerCol = next }
+            }
+        }
+    }
     Scaffold(
         containerColor = Color.Transparent,
         topBar = {
             TopAppBar(
-                title = { Text("Scientific articles", color = Color.White, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis) },
-                navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Icon(
-                            Icons.AutoMirrored.Filled.ArrowBack,
-                            contentDescription = "Back",
-                            tint = Color.White,
-                        )
-                    }
-                },
+                title = { Text("Science", color = Color.White, style = MaterialTheme.typography.titleMedium, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis) },
+                navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back", tint = Color.White) } },
                 actions = {
-                    IconButton(onClick = onOpenResearchDirectory) {
-                        Icon(
-                            Icons.AutoMirrored.Filled.MenuBook,
-                            contentDescription = "Research directory",
-                            tint = appTheme.accent,
-                        )
+                    Box {
+                        IconButton(onClick = { showApiMenu = true }, modifier = Modifier.size(38.dp)) { Icon(Icons.Filled.VpnKey, contentDescription = "API keys", tint = appTheme.accent, modifier = Modifier.size(20.dp)) }
+                        DropdownMenu(expanded = showApiMenu, onDismissRequest = { showApiMenu = false }) {
+                            DropdownMenuItem(text = { Text("API keys guide") }, onClick = { showApiMenu = false; onOpenApiKeysGuide() })
+                            DropdownMenuItem(text = { Text("API settings") }, onClick = { showApiMenu = false; onOpenSettings() })
+                        }
                     }
-                    TextButton(onClick = onOpenDownloadedPapers) {
-                        Text("Downloaded", color = appTheme.accent)
-                    }
+                    IconButton(onClick = onOpenResearchDirectory, modifier = Modifier.size(38.dp)) { Icon(Icons.AutoMirrored.Filled.MenuBook, contentDescription = "Research directory", tint = appTheme.accent, modifier = Modifier.size(21.dp)) }
+                    IconButton(onClick = onOpenDownloadedPapers, modifier = Modifier.size(38.dp)) { Icon(Icons.Filled.Folder, contentDescription = "Saved papers", tint = appTheme.accent, modifier = Modifier.size(21.dp)) }
                 },
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = appTheme.cardSurface.copy(alpha = 0.42f),
-                ),
+                colors = TopAppBarDefaults.topAppBarColors(containerColor = appTheme.cardSurface.copy(alpha = 0.42f)),
             )
         },
     ) { padding ->
-            Column(
-                modifier = Modifier
-                    .padding(padding)
-                    .padding(horizontal = 10.dp, vertical = 8.dp)
-                    .fillMaxSize(),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                ApplyApiKeysInfoButton(
-                    onOpenSettings = onOpenSettings,
-                    onOpenApiKeysGuide = onOpenApiKeysGuide,
-                )
-                SearchCard(
-                    state = state,
-                    viewModel = viewModel,
-                    onOpenResearchDirectory = onOpenResearchDirectory,
-                )
-                OutlinedButton(
-                    onClick = onOpenResearchDirectory,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(36.dp),
-                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 0.dp),
-                ) {
-                    Icon(Icons.AutoMirrored.Filled.MenuBook, contentDescription = null)
-                    Spacer(Modifier.width(6.dp))
-                    Text(
-                        "Research directory: subjects, themes, engines, civilizations",
-                        style = MaterialTheme.typography.labelMedium,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                }
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    FilterChip(
-                        selected = state.downloadedOnly,
-                        onClick = { viewModel.setDownloadedOnly(!state.downloadedOnly) },
-                        label = { Text("Downloaded only", style = MaterialTheme.typography.labelMedium) },
-                    )
-                    if (state.downloadedOnly) {
-                        Text(
-                            "${state.results.count { it.id in state.downloadedIds || viewModel.isDownloaded(it.id) }} saved",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                }
-                ResultsPane(
-                    state = state,
-                    viewModel = viewModel,
-                    openWeb = openWeb,
-                    onCite = { citingArticle = it },
-                    onSnowball = viewModel::loadSnowball,
-                    listState = resultsListState,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .weight(1f),
-                )
+        Column(modifier = Modifier.padding(padding).padding(horizontal = 10.dp, vertical = 6.dp).fillMaxSize().nestedScroll(headerScroll), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Box(modifier = Modifier.fillMaxWidth().clipToBounds().layout { m, c ->
+                val pl = m.measure(c.copy(minHeight = 0)); val col = headerCol.roundToInt().coerceIn(0, pl.height)
+                layout(pl.width, (pl.height - col).coerceAtLeast(0)) { pl.placeRelative(0, -col) }
+            }.onSizeChanged { headerH = it.height }) {
+                SearchCard(state = state, viewModel = viewModel, sortMode = sortMode, onSortSelected = { sortMode = it }, onOpenResearchDirectory = onOpenResearchDirectory)
             }
+            if (state.isSearching && state.totalSources > 1) {
+                Text("Answered ${state.completedSources} of${state.totalSources} databases…", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            if (state.isSearching) { LinearProgressIndicator(Modifier.fillMaxWidth()) }
+            ResultsPane(state = state, viewModel = viewModel, sortMode = sortMode, openWeb = openWeb, onCite = { citingArticle = it }, onSnowball = viewModel::loadSnowball, listState = resultsListState, modifier = Modifier.fillMaxWidth().weight(1f))
         }
+    }
 
     state.cleanReaderArticle?.let { article ->
         CleanReaderSheet(
@@ -303,111 +286,53 @@ fun ScientificArticlesScreen(
 private fun SearchCard(
     state: ScientificArticlesUiState,
     viewModel: ScientificArticlesViewModel,
+    sortMode: ScienceSortMode,
+    onSortSelected: (ScienceSortMode) -> Unit,
     onOpenResearchDirectory: () -> Unit,
 ) {
-
-    Card(
-        modifier = Modifier.fillMaxWidth(),
-        colors = CardDefaults.cardColors(containerColor = SciFiPanel.copy(alpha = 0.42f)),
-    ) {
-        Column(
-            Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
-            verticalArrangement = Arrangement.spacedBy(6.dp),
-        ) {
-            OutlinedTextField(
-                value = state.query,
-                onValueChange = viewModel::setQuery,
-                label = { Text("Subject, author, title or archive") },
-                singleLine = true,
-                modifier = Modifier.fillMaxWidth(),
-                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-                keyboardActions = KeyboardActions(onSearch = { viewModel.search() }),
-                trailingIcon = {
-                    IconButton(onClick = viewModel::search) {
-                        Icon(Icons.Filled.Search, contentDescription = "Search")
-                    }
-                },
-            )
-
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .horizontalScroll(rememberScrollState()),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-            ) {
-                CompactFilterMenu(
-                    label = "Search in",
-                    selected = state.searchType,
-                    options = ScientificSearchType.entries.toList(),
-                    optionLabel = { it.displayName },
-                    onSelect = viewModel::setSearchType,
-                )
-                CompactFilterMenu(
-                    label = "Source",
-                    selected = state.source,
-                    options = ScientificSource.entries.filter {
-                        it != ScientificSource.WEB_SEARCH
-                    },
-                    optionLabel = { it.displayName },
-                    onSelect = viewModel::setSource,
-                )
-                FilterChip(
-                    selected = state.curatedOnly,
-                    onClick = { viewModel.setCuratedOnly(!state.curatedOnly) },
-                    label = { Text("Curated only") },
-                )
-            }
-
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .horizontalScroll(rememberScrollState()),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-            ) {
-                Text(
-                    text = when {
-                        state.source != ScientificSource.ALL ->
-                            "Searching ${state.source.displayName}"
-                        state.webBridgeActive ->
-                            "${state.selectedSources.size} API databases + " +
-                                "${state.webResourceCount} web databases"
-                        state.webResourceCount > 0 ->
-                            "${state.selectedSources.size} API databases · " +
-                                "${state.webResourceCount} websites need a web key"
-                        else ->
-                            "${state.selectedSources.size} API databases"
-                    },
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.weight(1f),
-                )
-                TextButton(onClick = onOpenResearchDirectory) {
-                    Text(if (state.activeFilterCount > 0) "Filters: ${state.activeFilterCount}" else "Choose databases")
+    val accent = LocalAppTheme.current.accent
+    val activeDbs = state.selectedSources.size + if (state.webBridgeActive) state.webResourceCount else 0
+    val dbPill = when {
+        state.activeFilterCount > 0 -> "Filters: ${state.activeFilterCount}"
+        state.webBridgeActive -> "${state.selectedSources.size}+${state.webResourceCount} DBs"
+        else -> "${state.selectedSources.size} DBs"
+    }
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
+        Surface(shape = RoundedCornerShape(10.dp), color = SciFiPanel.copy(alpha = 0.45f), border = BorderStroke(1.dp, accent.copy(alpha = 0.85f)), modifier = Modifier.fillMaxWidth().heightIn(min = 38.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth().padding(start = 12.dp, end = 4.dp, top = 4.dp, bottom = 4.dp)) {
+                Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
+                    if (state.query.isEmpty()) Text("Search articles, authors, DOI…", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
+                    BasicTextField(value = state.query, onValueChange = viewModel::setQuery, singleLine = true, textStyle = MaterialTheme.typography.bodyMedium.copy(color = Color.White), cursorBrush = SolidColor(accent), keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search), keyboardActions = KeyboardActions(onSearch = { viewModel.search() }), modifier = Modifier.fillMaxWidth())
                 }
+                if (state.query.isNotEmpty()) {
+                    IconButton(onClick = { viewModel.setQuery("") }, modifier = Modifier.size(30.dp)) { Icon(Icons.Filled.Close, contentDescription = "Clear", tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(16.dp)) }
+                }
+                IconButton(onClick = viewModel::search, modifier = Modifier.size(32.dp)) { Icon(Icons.Filled.Search, contentDescription = "Search", tint = Color.White, modifier = Modifier.size(19.dp)) }
             }
-
-            if (state.isSearching && state.totalSources > 1) {
-                Text(
-                    "Answered ${state.completedSources} of ${state.totalSources} databases…",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-
-            if (state.isSearching) {
-                LinearProgressIndicator(Modifier.fillMaxWidth())
+        }
+        Row(modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+            ScienceMenuPill(state.searchType.displayName, ScientificSearchType.entries.toList(), { it.displayName }, viewModel::setSearchType)
+            ScienceMenuPill(state.source.displayName, ScientificSource.entries.filter { it != ScientificSource.WEB_SEARCH }, { it.displayName }, viewModel::setSource)
+            ScienceMenuPill("Sort: ${sortMode.label}", ScienceSortMode.entries.toList(), { it.label }, onSortSelected)
+            SciencePill("Curated", selected = state.curatedOnly, onClick = { viewModel.setCuratedOnly(!state.curatedOnly) })
+            SciencePill(dbPill, selected = state.activeFilterCount > 0, onClick = onOpenResearchDirectory)
+        }
+        Row(modifier = Modifier.fillMaxWidth().padding(horizontal = 2.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+            val status = if (state.source != ScientificSource.ALL) "Searching ${state.source.displayName}" else "$activeDbs databases active"
+            Text(status, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.clip(RoundedCornerShape(6.dp)).clickable(onClick = onOpenResearchDirectory).padding(horizontal = 4.dp, vertical = 2.dp)) {
+                Text("Directory", style = MaterialTheme.typography.labelSmall, color = accent, maxLines = 1, softWrap = false)
+                Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null, tint = accent, modifier = Modifier.size(15.dp))
             }
         }
     }
-
 }
 
 @Composable
 private fun ResultsPane(
     state: ScientificArticlesUiState,
     viewModel: ScientificArticlesViewModel,
+    sortMode: ScienceSortMode,
     openWeb: (String) -> Unit,
     onCite: (ScientificArticle) -> Unit,
     onSnowball: (ScientificArticle) -> Unit,
@@ -437,34 +362,18 @@ private fun ResultsPane(
         }
 
         else -> {
-            val visibleResults = if (state.downloadedOnly) {
-                state.results.filter { it.id in state.downloadedIds || viewModel.isDownloaded(it.id) }
-            } else {
-                state.results
+            val visibleResults = remember(state.results, sortMode) {
+                fun yearNum(a: ScientificArticle) = a.year?.filter { it.isDigit() }?.take(4)?.toIntOrNull()
+                when (sortMode) {
+                    ScienceSortMode.RELEVANCE -> state.results
+                    ScienceSortMode.NEWEST -> state.results.sortedByDescending { yearNum(it) ?: Int.MIN_VALUE }
+                    ScienceSortMode.OLDEST -> state.results.sortedBy { yearNum(it) ?: Int.MAX_VALUE }
+                    ScienceSortMode.PDF_FIRST -> state.results.sortedByDescending { !it.pdfUrl.isNullOrBlank() }
+                }
             }
-            if (visibleResults.isEmpty()) {
-                Text(
-                    "No downloaded papers in these results. Download a PDF first or turn off the filter.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = modifier.padding(vertical = 6.dp),
-                )
-            } else {
-                LazyColumn(
-                    modifier = modifier,
-                    state = listState,
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    items(items = visibleResults, key = { it.id }) { article ->
-                        ArticleItem(
-                            article = article,
-                            viewModel = viewModel,
-                            state = state,
-                            openWeb = openWeb,
-                            onCite = onCite,
-                            onSnowball = onSnowball,
-                        )
-                    }
+            LazyColumn(modifier = modifier, state = listState, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                items(items = visibleResults, key = { it.id }) { article ->
+                    ArticleItem(article = article, viewModel = viewModel, state = state, openWeb = openWeb, onCite = onCite, onSnowball = onSnowball)
                 }
             }
         }
@@ -512,7 +421,7 @@ private fun ScientificArticleCard(
         modifier = Modifier.fillMaxWidth(),
         colors = CardDefaults.cardColors(containerColor = SciFiPanelStrong.copy(alpha = 0.48f)),
     ) {
-        Column(Modifier.padding(12.dp)) {
+        Column(Modifier.padding(10.dp)) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -555,7 +464,7 @@ private fun ScientificArticleCard(
                 article.title,
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.SemiBold,
-                maxLines = 4,
+                maxLines = 3,
                 overflow = TextOverflow.Ellipsis,
             )
 
@@ -587,7 +496,7 @@ private fun ScientificArticleCard(
                 Text(
                     abstract,
                     style = MaterialTheme.typography.bodySmall,
-                    maxLines = 4,
+                    maxLines = 3,
                     overflow = TextOverflow.Ellipsis,
                 )
             }
@@ -611,72 +520,41 @@ private fun ScientificArticleCard(
                 )
             }
 
-            Spacer(Modifier.height(12.dp))
-            Row(
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                modifier = Modifier.fillMaxWidth(),
-            ) {
-                if (article.pdfUrl != null) {
-                    Button(
-                        onClick = onDownloadAndRead,
-                        enabled = !isDownloading,
-                        modifier = Modifier.weight(1f),
-                    ) {
-                        if (isDownloading) {
-                            CircularProgressIndicator(
-                                strokeWidth = 2.dp,
-                                modifier = Modifier.size(16.dp),
-                            )
-                            Spacer(Modifier.width(8.dp))
-                            Text("Downloading…")
-                        } else {
-                            Icon(
-                                if (isDownloaded) Icons.AutoMirrored.Filled.MenuBook
-                                else Icons.Filled.Download,
-                                contentDescription = null,
-                            )
-                            Spacer(Modifier.width(6.dp))
-                            Text(if (isDownloaded) "Read PDF" else "Download & Read")
+            Spacer(Modifier.height(8.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+                val shape = RoundedCornerShape(10.dp)
+                val primaryText = when {
+                    article.pdfUrl != null && isDownloading -> "Downloading…"
+                    article.pdfUrl != null && isDownloaded -> "Read PDF"
+                    article.pdfUrl != null -> "Download"
+                    else -> "Clean read"
+                }
+                if (article.pdfUrl != null || article.landingUrl != null) {
+                    val enabled = article.pdfUrl == null || !isDownloading
+                    Surface(shape = shape, color = MaterialTheme.colorScheme.primary.copy(alpha = if (enabled) 1f else 0.6f), contentColor = MaterialTheme.colorScheme.onPrimary, modifier = Modifier.weight(1f).heightIn(min = 34.dp).clip(shape).clickable(enabled = enabled) { if (article.pdfUrl != null) onDownloadAndRead() else onOpenClean() }) {
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center, modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)) {
+                            if (article.pdfUrl != null && isDownloading) CircularProgressIndicator(strokeWidth = 2.dp, modifier = Modifier.size(14.dp), color = MaterialTheme.colorScheme.onPrimary)
+                            else Icon(if (article.pdfUrl == null || isDownloaded) Icons.AutoMirrored.Filled.MenuBook else Icons.Filled.Download, contentDescription = null, modifier = Modifier.size(15.dp))
+                            Spacer(Modifier.width(5.dp))
+                            Text(primaryText, style = MaterialTheme.typography.labelMedium, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
                         }
                     }
-                } else if (article.landingUrl != null) {
-                    Button(
-                        onClick = onOpenClean,
-                        modifier = Modifier.weight(1f),
-                    ) {
-                        Icon(
-                            Icons.AutoMirrored.Filled.MenuBook,
-                            contentDescription = null,
-                        )
-                        Spacer(Modifier.width(6.dp))
-                        Text("Clean read")
-                    }
                 }
-
                 if (onOpenWeb != null) {
-                    OutlinedButton(onClick = onOpenWeb) {
-                        Icon(
-                            Icons.AutoMirrored.Filled.OpenInNew,
-                            contentDescription = null,
-                        )
-                        Spacer(Modifier.width(6.dp))
-                        Text("Web")
+                    Surface(shape = shape, color = Color.Transparent, contentColor = MaterialTheme.colorScheme.onSurface, border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant), modifier = Modifier.heightIn(min = 34.dp).clip(shape).clickable(onClick = onOpenWeb)) {
+                        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)) {
+                            Icon(Icons.AutoMirrored.Filled.OpenInNew, contentDescription = null, modifier = Modifier.size(15.dp))
+                            Spacer(Modifier.width(4.dp))
+                            Text("Web", style = MaterialTheme.typography.labelMedium, maxLines = 1, softWrap = false)
+                        }
                     }
                 }
-
-                IconButton(onClick = onCite) {
-                    Icon(
-                        Icons.Filled.FormatQuote,
-                        contentDescription = "Cite",
-                    )
+                Surface(shape = shape, color = Color.Transparent, contentColor = MaterialTheme.colorScheme.onSurface, border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant), modifier = Modifier.size(34.dp).clip(shape).clickable(onClick = onCite)) {
+                    Box(contentAlignment = Alignment.Center, modifier = Modifier.fillMaxSize()) { Icon(Icons.Filled.FormatQuote, contentDescription = "Cite", modifier = Modifier.size(17.dp)) }
                 }
-
                 if (!article.doi.isNullOrBlank() || article.id.startsWith("oa_")) {
-                    IconButton(onClick = onSnowball) {
-                        Icon(
-                            Icons.Filled.AccountTree,
-                            contentDescription = "Citation graph",
-                        )
+                    Surface(shape = shape, color = Color.Transparent, contentColor = MaterialTheme.colorScheme.onSurface, border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant), modifier = Modifier.size(34.dp).clip(shape).clickable(onClick = onSnowball)) {
+                        Box(contentAlignment = Alignment.Center, modifier = Modifier.fillMaxSize()) { Icon(Icons.Filled.AccountTree, contentDescription = "Citation graph", modifier = Modifier.size(17.dp)) }
                     }
                 }
             }
@@ -813,5 +691,29 @@ private fun openExternalScheme(context: android.content.Context, uri: Uri): Bool
     } catch (_: ActivityNotFoundException) {
         Toast.makeText(context, com.citigen.reader.ui.AppStrings.tr(context, "No app can handle this link."), Toast.LENGTH_SHORT).show()
         true
+    }
+}
+
+private enum class ScienceSortMode(val label: String) { RELEVANCE("Relevance"), NEWEST("Newest"), OLDEST("Oldest"), PDF_FIRST("PDF first") }
+
+@Composable
+private fun SciencePill(label: String, selected: Boolean = false, trailingArrow: Boolean = false, onClick: () -> Unit) {
+    val shape = RoundedCornerShape(8.dp)
+    Surface(shape = shape, color = if (selected) MaterialTheme.colorScheme.secondaryContainer else SciFiPanel.copy(alpha = 0.45f), contentColor = if (selected) MaterialTheme.colorScheme.onSecondaryContainer else Color.White, border = if (selected) null else BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant), modifier = Modifier.heightIn(min = 28.dp).clip(shape).clickable(onClick = onClick)) {
+        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(start = 8.dp, end = if (trailingArrow) 4.dp else 8.dp, top = 4.dp, bottom = 4.dp)) {
+            Text(label, style = MaterialTheme.typography.labelSmall, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
+            if (trailingArrow) Icon(Icons.Filled.ArrowDropDown, contentDescription = null, modifier = Modifier.size(16.dp))
+        }
+    }
+}
+
+@Composable
+private fun <T> ScienceMenuPill(label: String, options: List<T>, optionLabel: (T) -> String, onSelect: (T) -> Unit) {
+    var open by remember { mutableStateOf(false) }
+    Box {
+        SciencePill(label = label, trailingArrow = true, onClick = { open = true })
+        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+            options.forEach { opt -> DropdownMenuItem(text = { Text(optionLabel(opt)) }, onClick = { open = false; onSelect(opt) }) }
+        }
     }
 }
