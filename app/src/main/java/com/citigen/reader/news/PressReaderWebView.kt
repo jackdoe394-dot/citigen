@@ -44,10 +44,13 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
+import org.json.JSONObject
 import java.util.Locale
 
 private const val PREFS_NAME = "citigen_pressreader"
 private const val KEY_LIBRARY_URL = "library_login_url"
+private const val KEY_LIBRARY_CARD = "library_card"
+private const val KEY_LIBRARY_PIN = "library_pin"
 private const val PRESSREADER_HOME = "https://www.pressreader.com"
 
 private fun isPressReaderHost(url: String?): Boolean {
@@ -150,6 +153,19 @@ private val OPEN_LIBRARY_LOGIN_JS = """
 })();
 """.trimIndent()
 
+private fun buildAutofillJs(card: String, pin: String): String {
+    val c = JSONObject.quote(card); val pn = JSONObject.quote(pin)
+    return "(function(){var c=$c,p=$pn;if(!c&&!p)return;if(window.__cPrF)clearInterval(window.__cPrF);var t=0;" +
+        "function sv(e,v){if(!e||!v||e.value===v)return;var d=Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value');" +
+        "if(d&&d.set)d.set.call(e,v);else e.value=v;e.dispatchEvent(new Event('input',{bubbles:true}));e.dispatchEvent(new Event('change',{bubbles:true}));}" +
+        "window.__cPrF=setInterval(function(){t++;var ins=document.querySelectorAll('input'),ce=null,pe=null;" +
+        "for(var i=0;i<ins.length;i++){var x=ins[i];if(!x.offsetParent&&!x.getClientRects().length)continue;" +
+        "var ty=(x.type||'').toLowerCase(),m=((x.name||'')+' '+(x.placeholder||'')+' '+(x.id||'')+' '+(x.getAttribute('aria-label')||'')).toLowerCase();" +
+        "if(!pe&&(ty==='password'||/pin|passcode|password|cod/.test(m)))pe=x;" +
+        "else if(!ce&&(ty==='text'||ty==='tel'||ty==='number'||ty==='')&&/card|barcode|patron|user|login|num/.test(m))ce=x;}" +
+        "if(ce&&c)sv(ce,c);if(pe&&p)sv(pe,p);if(ce||pe||t>20){clearInterval(window.__cPrF);window.__cPrF=null;}},450);})();"
+}
+
 @SuppressLint("SetJavaScriptEnabled")
 @Composable
 fun PressReaderWebView(modifier: Modifier = Modifier) {
@@ -159,7 +175,11 @@ fun PressReaderWebView(modifier: Modifier = Modifier) {
         mutableStateOf(prefs.getString(KEY_LIBRARY_URL, "").orEmpty())
     }
     var showUrlDialog by remember { mutableStateOf(false) }
+    var savedCard by remember { mutableStateOf(prefs.getString(KEY_LIBRARY_CARD, "").orEmpty()) }
+    var savedPin by remember { mutableStateOf(prefs.getString(KEY_LIBRARY_PIN, "").orEmpty()) }
     var urlDraft by remember { mutableStateOf("") }
+    var cardDraft by remember { mutableStateOf("") }
+    var pinDraft by remember { mutableStateOf("") }
     var urlError by remember { mutableStateOf<String?>(null) }
     var isLoading by remember { mutableStateOf(true) }
     var pendingAutoOpen by remember { mutableStateOf(savedLibraryUrl.isBlank()) }
@@ -205,6 +225,8 @@ fun PressReaderWebView(modifier: Modifier = Modifier) {
                         isError = urlError != null,
                         modifier = Modifier.fillMaxWidth(),
                     )
+                    OutlinedTextField(value = cardDraft, onValueChange = { cardDraft = it }, label = { Text("Library card number") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                    OutlinedTextField(value = pinDraft, onValueChange = { pinDraft = it }, label = { Text("Library PIN") }, singleLine = true, modifier = Modifier.fillMaxWidth())
                     if (urlError != null) {
                         Text(
                             text = urlError.orEmpty(),
@@ -228,8 +250,11 @@ fun PressReaderWebView(modifier: Modifier = Modifier) {
                             if (normalized == null) {
                                 urlError = "Enter a valid http:// or https:// URL"
                             } else {
-                                prefs.edit().putString(KEY_LIBRARY_URL, normalized).apply()
-                                savedLibraryUrl = normalized
+                                val ed = prefs.edit().putString(KEY_LIBRARY_URL, normalized)
+                                val c = cardDraft.trim(); val pn = pinDraft.trim()
+                                if (c.isNotEmpty()) { ed.putString(KEY_LIBRARY_CARD, c); savedCard = c }
+                                if (pn.isNotEmpty()) { ed.putString(KEY_LIBRARY_PIN, pn); savedPin = pn }
+                                ed.apply(); savedLibraryUrl = normalized
                                 showUrlDialog = false
                                 pendingAutoOpen = false
                                 webViewRef?.loadUrl(normalized)
@@ -243,9 +268,9 @@ fun PressReaderWebView(modifier: Modifier = Modifier) {
                     if (savedLibraryUrl.isNotBlank()) {
                         TextButton(
                             onClick = {
-                                prefs.edit().remove(KEY_LIBRARY_URL).apply()
-                                savedLibraryUrl = ""
-                                urlDraft = ""
+                                prefs.edit().remove(KEY_LIBRARY_URL).remove(KEY_LIBRARY_CARD).remove(KEY_LIBRARY_PIN).apply()
+                                savedLibraryUrl = ""; savedCard = ""; savedPin = ""
+                                urlDraft = ""; cardDraft = ""; pinDraft = ""
                                 showUrlDialog = false
                                 pendingAutoOpen = true
                                 webViewRef?.loadUrl(PRESSREADER_HOME)
@@ -282,6 +307,8 @@ fun PressReaderWebView(modifier: Modifier = Modifier) {
             IconButton(
                 onClick = {
                     urlDraft = savedLibraryUrl
+                    cardDraft = savedCard
+                    pinDraft = savedPin
                     urlError = null
                     showUrlDialog = true
                 },
@@ -404,6 +431,9 @@ fun PressReaderWebView(modifier: Modifier = Modifier) {
                             if (pendingAutoOpen && isPressReaderHost(url)) {
                                 pendingAutoOpen = false
                                 view?.evaluateJavascript(OPEN_LIBRARY_LOGIN_JS, null)
+                            }
+                            if (savedCard.isNotBlank() || savedPin.isNotBlank()) {
+                                view?.evaluateJavascript(buildAutofillJs(savedCard, savedPin), null)
                             }
                         }
 

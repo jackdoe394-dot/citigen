@@ -1494,6 +1494,7 @@ private fun ReaderScreenContent(
                     ScannedBookConvertDialog(
                         bookTitle = state.book?.title ?: "Scanned book",
                         initialIncludeImages = true,
+                        onBuildSearchableText = { viewModel.startOcrBuild() },
                         onDismiss = { viewModel.declineOcrBuild(true) },
                         onConfirm = { config ->
                             viewModel.declineOcrBuild(true)

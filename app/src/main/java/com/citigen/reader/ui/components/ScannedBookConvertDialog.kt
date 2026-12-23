@@ -60,6 +60,7 @@ fun ScannedBookConvertDialog(
     initialIncludeImages: Boolean = true,
     onDismiss: () -> Unit,
     onConfirm: (ScannedConversionConfig) -> Unit,
+    onBuildSearchableText: (() -> Unit)? = null,
 ) {
     var selectedFormat by remember { mutableStateOf(ScannedOutputFormat.EPUB) }
     var includeImages by remember(initialIncludeImages) { mutableStateOf(initialIncludeImages) }
@@ -271,6 +272,11 @@ fun ScannedBookConvertDialog(
         },
         dismissButton = {
             Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                if (onBuildSearchableText != null) {
+                    TextButton(onClick = { onDismiss(); onBuildSearchableText() }) {
+                        Text(text = "Build searchable text", color = Color(0xFF10B981))
+                    }
+                }
                 TextButton(onClick = onDismiss) {
                     Text(
                         text = "Keep Scanned",
