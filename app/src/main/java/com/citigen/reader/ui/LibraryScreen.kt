@@ -1,4 +1,18 @@
 package com.citigen.reader.ui
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Surface
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
+import androidx.compose.ui.input.nestedscroll.NestedScrollSource
+import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.layout.onSizeChanged
+import kotlin.math.roundToInt
 
 import android.content.Context
 import android.content.Intent
@@ -197,11 +211,24 @@ fun LibraryScreen(
 
         snackbarHost = { SnackbarHost(snackbarHostState) },
     ) { innerPadding ->
-        Column(
-            modifier = Modifier
-                .padding(innerPadding)
-                .fillMaxSize(),
-        ) {
+        var filterH by remember { mutableStateOf(0) }
+        var filterCol by remember { mutableStateOf(0f) }
+        LaunchedEffect(books.isEmpty()) { if (books.isEmpty()) filterCol = 0f }
+        val filterScrollConnection = remember {
+            object : NestedScrollConnection {
+                override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
+                    if (filterH <= 0 || available.y >= 0f || filterCol >= filterH) return Offset.Zero
+                    val next = (filterCol - available.y).coerceIn(0f, filterH.toFloat())
+                    return Offset(0f, filterCol - next).also { filterCol = next }
+                }
+                override fun onPostScroll(consumed: Offset, available: Offset, source: NestedScrollSource): Offset {
+                    if (filterH <= 0 || available.y <= 0f || filterCol <= 0f) return Offset.Zero
+                    val next = (filterCol - available.y).coerceIn(0f, filterH.toFloat())
+                    return Offset(0f, filterCol - next).also { filterCol = next }
+                }
+            }
+        }
+        Column(modifier = Modifier.padding(innerPadding).fillMaxSize().nestedScroll(filterScrollConnection)) {
             OutlinedTextField(
                 value = query.text,
                 onValueChange = viewModel::setQueryText,
@@ -219,43 +246,30 @@ fun LibraryScreen(
                 modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
             )
 
-            Row(
-                modifier = Modifier
-                    .horizontalScroll(rememberScrollState())
-                    .padding(horizontal = 16.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            Column(
+                modifier = Modifier.fillMaxWidth().clipToBounds()
+                    .layout { measurable, c ->
+                        val pl = measurable.measure(c.copy(minHeight = 0))
+                        val col = filterCol.roundToInt().coerceIn(0, pl.height)
+                        layout(pl.width, (pl.height - col).coerceAtLeast(0)) { pl.placeRelative(0, -col) }
+                    }
+                    .onSizeChanged { filterH = it.height }
+                    .padding(horizontal = 16.dp, vertical = 2.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp),
             ) {
-                LibraryFormatGroup.entries.forEach { group ->
-                    FilterChip(
-                        selected = query.format == group,
-                        onClick = { viewModel.setFormat(group) },
-                        label = { Text(group.name) },
-                    )
+                Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                    LibraryFormatGroup.entries.forEach { g ->
+                        CompactLibraryFilterPill(g.name.toCompactFilterLabel(), query.format == g, { viewModel.setFormat(g) })
+                    }
                 }
-            }
-            Row(
-                modifier = Modifier
-                    .horizontalScroll(rememberScrollState())
-                    .padding(horizontal = 16.dp, vertical = 8.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                LibraryStatusFilter.entries.forEach { status ->
-                    FilterChip(
-                        selected = query.status == status,
-                        onClick = { viewModel.setStatus(status) },
-                        label = { Text(status.name) },
-                    )
+                Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                    LibraryStatusFilter.entries.forEach { st ->
+                        CompactLibraryFilterPill(st.name.toCompactFilterLabel(), query.status == st, { viewModel.setStatus(st) })
+                    }
+                    CompactLibraryFilterPill("Sort: ${query.sort.name.toCompactFilterLabel()}", true, {
+                        viewModel.setSort(LibrarySortMode.entries[(query.sort.ordinal + 1) % LibrarySortMode.entries.size])
+                    }, isSort = true)
                 }
-                FilterChip(
-                    selected = true,
-                    onClick = {
-                        val next = LibrarySortMode.entries[
-                            (query.sort.ordinal + 1) % LibrarySortMode.entries.size,
-                        ]
-                        viewModel.setSort(next)
-                    },
-                    label = { Text("Sort: ${query.sort.name}") },
-                )
             }
 
             Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
@@ -620,3 +634,30 @@ private fun bookSubtitle(book: Book): String = buildList {
     }
     if (book.progress > 0f) add("${(book.progress * 100).toInt()}%")
 }.joinToString(" • ")
+
+@Composable
+private fun CompactLibraryFilterPill(label: String, selected: Boolean, onClick: () -> Unit, isSort: Boolean = false) {
+    val shape = RoundedCornerShape(8.dp)
+    val bg = when {
+        isSort -> MaterialTheme.colorScheme.primaryContainer
+        selected -> MaterialTheme.colorScheme.secondaryContainer
+        else -> Color.Transparent
+    }
+    val fg = when {
+        isSort -> MaterialTheme.colorScheme.onPrimaryContainer
+        selected -> MaterialTheme.colorScheme.onSecondaryContainer
+        else -> MaterialTheme.colorScheme.onSurfaceVariant
+    }
+    val border = if (selected || isSort) null else BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+    Surface(shape = shape, color = bg, contentColor = fg, border = border, modifier = Modifier.heightIn(min = 26.dp).clip(shape).clickable(onClick = onClick)) {
+        Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)) {
+            Text(label, style = MaterialTheme.typography.labelSmall, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
+        }
+    }
+}
+
+private fun String.toCompactFilterLabel(): String = when (uppercase(java.util.Locale.ROOT)) {
+    "DJVU" -> "DjVu"
+    "EPUB", "PDF", "TXT", "CBZ", "CBR", "FB2", "MOBI", "AZW3", "RTF", "DOC", "DOCX", "HTML" -> uppercase(java.util.Locale.ROOT)
+    else -> replace('_', ' ').lowercase(java.util.Locale.ROOT).replaceFirstChar { it.titlecase(java.util.Locale.ROOT) }
+}
