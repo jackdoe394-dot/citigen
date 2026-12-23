@@ -402,7 +402,7 @@ class NewspaperRepository(context: Context) {
     suspend fun importOpml(input: InputStream): Result<OpmlImportResult> = withContext(Dispatchers.IO) {
         runCatching {
             val existing = _newspapers.value.mapTo(HashSet()) { GlobalNewsFeedCatalog.normalizeRssUrl(it.feedUrl) }
-            val parsed = OpmlFeedImporter.parse(input, existing)
+            val parsed = SimpleOpmlParser.parse(input, existing)
             val added = addNewspapers(parsed.feeds).getOrThrow()
             OpmlImportResult(
                 feeds = added,
