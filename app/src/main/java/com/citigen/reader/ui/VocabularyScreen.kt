@@ -228,8 +228,8 @@ private fun WordsTab(
                     )
                     TextButton(
                         onClick = {
-                            viewModel.saveDefinition(word.id, draftDef.trim())
-                            viewModel.saveNotes(word.id, draftNotes.trim())
+                            viewModel.saveDefinition(word, draftDef.trim())
+                            viewModel.saveNotes(word, draftNotes.trim())
                             editing = false
                         },
                     ) {

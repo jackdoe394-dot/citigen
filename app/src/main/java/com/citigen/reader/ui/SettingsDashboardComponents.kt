@@ -59,6 +59,22 @@ enum class SettingsSubWindow {
     GENERAL_BACKUP_DIAGNOSTICS,
 }
 
+object ExecutiveSettingsTokens {
+    val ScreenBgTop = Color(0xFF0D1117)
+    val ScreenBgBottom = Color(0xFF090D13)
+    val ScreenBrush = Brush.verticalGradient(listOf(ScreenBgTop, ScreenBgBottom))
+    val CardSurface = Color(0xFF151B24)
+    val CardBorder = Color(0xFF263042)
+    val IconWellSurface = Color(0xFF1C2432)
+    val IconWellBorder = Color(0xFF2D384D)
+    val BadgeSurface = Color(0xFF1D2533)
+    val BadgeBorder = Color(0xFF313E54)
+    val BadgeText = Color(0xFFD8E0EA)
+    val PrimaryText = Color(0xFFFFFFFF)
+    val BodyText = Color(0xFFD8E0EA)
+    val TelemetryText = Color(0xFF9AA5B4)
+    val ChevronTint = Color(0xFF9AA5B4)
+}
 
 @Composable
 fun ExecutiveBadgePill(
