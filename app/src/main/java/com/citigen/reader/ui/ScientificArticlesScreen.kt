@@ -208,8 +208,8 @@ fun ScientificArticlesScreen(
                     Box {
                         IconButton(onClick = { showApiMenu = true }, modifier = Modifier.size(38.dp)) { Icon(Icons.Filled.VpnKey, contentDescription = "API keys", tint = appTheme.accent, modifier = Modifier.size(20.dp)) }
                         DropdownMenu(expanded = showApiMenu, onDismissRequest = { showApiMenu = false }) {
-                            DropdownMenuItem(text = { Text("API keys guide") }, onClick = { showApiMenu = false; onOpenApiKeysGuide() })
-                            DropdownMenuItem(text = { Text("API settings") }, onClick = { showApiMenu = false; onOpenSettings() })
+                            DropdownMenuItem(text = { Text("API keys guide") }, onClick = { showApiMenu = false; onOpenApiKeysGuide?.invoke() })
+                            DropdownMenuItem(text = { Text("API settings") }, onClick = { showApiMenu = false; onOpenSettings?.invoke() })
                         }
                     }
                     IconButton(onClick = onOpenResearchDirectory, modifier = Modifier.size(38.dp)) { Icon(Icons.AutoMirrored.Filled.MenuBook, contentDescription = "Research directory", tint = appTheme.accent, modifier = Modifier.size(21.dp)) }
@@ -227,7 +227,7 @@ fun ScientificArticlesScreen(
                 SearchCard(state = state, viewModel = viewModel, sortMode = sortMode, onSortSelected = { sortMode = it }, onOpenResearchDirectory = onOpenResearchDirectory)
             }
             if (state.isSearching && state.totalSources > 1) {
-                Text("Answered ${state.completedSources} of${state.totalSources} databases…", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text("Answered ${state.completedSources} of ${state.totalSources} databases…", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             if (state.isSearching) { LinearProgressIndicator(Modifier.fillMaxWidth()) }
             ResultsPane(state = state, viewModel = viewModel, sortMode = sortMode, openWeb = openWeb, onCite = { citingArticle = it }, onSnowball = viewModel::loadSnowball, listState = resultsListState, modifier = Modifier.fillMaxWidth().weight(1f))

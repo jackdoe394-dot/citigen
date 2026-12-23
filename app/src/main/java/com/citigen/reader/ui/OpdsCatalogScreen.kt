@@ -1,4 +1,26 @@
 package com.citigen.reader.ui
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
+import androidx.compose.ui.input.nestedscroll.NestedScrollSource
+import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.layout.onSizeChanged
+import kotlin.math.roundToInt
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -73,60 +95,57 @@ fun OpdsCatalogScreen(
             )
         },
     ) { padding ->
-        Column(modifier = Modifier.fillMaxSize().padding(padding)) {
-            LazyRow(contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                item(key = OpdsCatalogViewModel.ALL_BOOKS_ID) {
-                    FilterChip(
-                        selected = state.isAllBooksMode,
-                        onClick = viewModel::selectAllBooks,
-                        label = { Text("All Books", maxLines = 1) },
-                        leadingIcon = if (state.isAllBooksMode) ({ Icon(Icons.Default.Search, null, Modifier.size(16.dp)) }) else null,
-                    )
+        var headerH by remember { mutableStateOf(0) }
+        var headerCol by remember { mutableStateOf(0f) }
+        LaunchedEffect(state.isLoading, state.isAllBooksMode, active?.id) { if (state.isLoading) headerCol = 0f }
+        val headerScroll = remember {
+            object : NestedScrollConnection {
+                override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
+                    if (headerH <= 0 || available.y >= 0f || headerCol >= headerH) return Offset.Zero
+                    val next = (headerCol - available.y).coerceIn(0f, headerH.toFloat())
+                    return Offset(0f, headerCol - next).also { headerCol = next }
                 }
-                items(state.visibleCatalogs, key = { it.id }) { cfg ->
-                    val needsKey = cfg.requiresLogin && cfg.id !in state.configuredAuthIds
-                    FilterChip(
-                        selected = !state.isAllBooksMode && cfg.id == active?.id,
-                        onClick = { viewModel.selectCatalog(cfg.id) },
-                        label = { Text(cfg.name, maxLines = 1) },
-                        leadingIcon = if (needsKey) ({ Icon(Icons.Default.Lock, null, Modifier.size(16.dp)) }) else null,
-                    )
+                override fun onPostScroll(consumed: Offset, available: Offset, source: NestedScrollSource): Offset {
+                    if (headerH <= 0 || available.y <= 0f || headerCol <= 0f) return Offset.Zero
+                    val next = (headerCol - available.y).coerceIn(0f, headerH.toFloat())
+                    return Offset(0f, headerCol - next).also { headerCol = next }
                 }
             }
-            OutlinedTextField(
-                value = state.searchQuery, onValueChange = viewModel::updateSearchQuery,
-                placeholder = { Text(if (state.isAllBooksMode) "Search all books (title, author)…" else "Search ${active?.name ?: "catalog"}…") }, singleLine = true,
-                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-                keyboardActions = KeyboardActions(onSearch = { viewModel.submitSearch() }),
-                trailingIcon = {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        if (state.searchQuery.isNotEmpty()) IconButton(onClick = { viewModel.updateSearchQuery("") }) { Icon(Icons.Default.Close, "Clear") }
-                        IconButton(onClick = viewModel::submitSearch) { Icon(Icons.Default.Search, "Search") }
+        }
+        Column(modifier = Modifier.fillMaxSize().padding(padding).nestedScroll(headerScroll)) {
+            Column(
+                modifier = Modifier.fillMaxWidth().clipToBounds().layout { m, c ->
+                    val pl = m.measure(c.copy(minHeight = 0)); val col = headerCol.roundToInt().coerceIn(0, pl.height)
+                    layout(pl.width, (pl.height - col).coerceAtLeast(0)) { pl.placeRelative(0, -col) }
+                }.onSizeChanged { headerH = it.height }.padding(top = 4.dp, bottom = 2.dp),
+                verticalArrangement = Arrangement.spacedBy(5.dp),
+            ) {
+                LazyRow(contentPadding = PaddingValues(horizontal = 10.dp), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                    item(key = OpdsCatalogViewModel.ALL_BOOKS_ID) {
+                        OpdsCompactPill("All Books", state.isAllBooksMode, if (state.isAllBooksMode) Icons.Default.Search else null, viewModel::selectAllBooks)
                     }
-                },
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp),
-            )
-            if (state.isAllBooksMode) {
-                Row(
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 2.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    FilterChip(
-                        selected = state.downloadableOnly,
-                        onClick = viewModel::toggleDownloadableOnly,
-                        label = { Text("Downloadable only", maxLines = 1) },
-                        leadingIcon = if (state.downloadableOnly) ({ Icon(Icons.Default.Check, null, Modifier.size(16.dp)) }) else null,
-                    )
-                    state.sourceSummary?.let { summary ->
-                        Text(
-                            summary,
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.weight(1f),
-                        )
+                    items(state.visibleCatalogs, key = { it.id }) { cfg ->
+                        val needsKey = cfg.requiresLogin && cfg.id !in state.configuredAuthIds
+                        OpdsCompactPill(cfg.name, !state.isAllBooksMode && cfg.id == active?.id, if (needsKey) Icons.Default.Lock else null) { viewModel.selectCatalog(cfg.id) }
+                    }
+                }
+                Surface(shape = RoundedCornerShape(10.dp), color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f), border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant), modifier = Modifier.fillMaxWidth().padding(horizontal = 10.dp).heightIn(min = 38.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth().padding(start = 10.dp, end = 4.dp, top = 3.dp, bottom = 3.dp)) {
+                        Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
+                            val hint = if (state.isAllBooksMode) "Search books…" else "Search ${active?.name ?: "catalog"}…"
+                            if (state.searchQuery.isEmpty()) Text(hint, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
+                            BasicTextField(value = state.searchQuery, onValueChange = viewModel::updateSearchQuery, singleLine = true, textStyle = MaterialTheme.typography.bodyMedium.copy(color = MaterialTheme.colorScheme.onSurface), cursorBrush = SolidColor(MaterialTheme.colorScheme.primary), keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search), keyboardActions = KeyboardActions(onSearch = { viewModel.submitSearch() }), modifier = Modifier.fillMaxWidth())
+                        }
+                        if (state.searchQuery.isNotEmpty()) IconButton(onClick = { viewModel.updateSearchQuery("") }, modifier = Modifier.size(28.dp)) { Icon(Icons.Default.Close, "Clear", modifier = Modifier.size(16.dp)) }
+                        IconButton(onClick = viewModel::submitSearch, modifier = Modifier.size(30.dp)) { Icon(Icons.Default.Search, "Search", modifier = Modifier.size(18.dp)) }
+                    }
+                }
+                if (state.isAllBooksMode) {
+                    Row(modifier = Modifier.fillMaxWidth().padding(horizontal = 10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        OpdsCompactPill("Downloadable", state.downloadableOnly, if (state.downloadableOnly) Icons.Default.Check else null, viewModel::toggleDownloadableOnly)
+                        state.sourceSummary?.let { summary ->
+                            Text(summary, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                        }
                     }
                 }
             }
@@ -152,7 +171,7 @@ fun OpdsCatalogScreen(
                 }
             } else {
                 if (state.isLoading) TinyProgressBar(0.55f)
-                LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(12.dp, 8.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(10.dp, 6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     if (feed != null && feed.navigationLinks.isNotEmpty()) {
                         item(key = "nav_links") {
                             LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -232,40 +251,40 @@ private fun CatalogEntryCard(
     val directLinks = entry.acquisitionLinks.filterNot { it.isBorrowOrWeb }
     val defaultLink = entry.preferredAcquisition(preferredFormat)
     Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f))) {
-        Row(Modifier.fillMaxWidth().padding(10.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            Box(Modifier.width(64.dp).height(92.dp).clip(RoundedCornerShape(8.dp)).background(MaterialTheme.colorScheme.surfaceVariant), contentAlignment = Alignment.Center) {
+        Row(Modifier.fillMaxWidth().padding(8.dp), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.width(50.dp).height(72.dp).clip(RoundedCornerShape(6.dp)).background(MaterialTheme.colorScheme.surfaceVariant), contentAlignment = Alignment.Center) {
                 if (!entry.coverUrl.isNullOrBlank()) AsyncImage(entry.coverUrl, entry.title, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
-                else Text(entry.title.take(1).uppercase(), style = MaterialTheme.typography.titleLarge)
+                else Text(entry.title.take(1).uppercase(), style = MaterialTheme.typography.titleMedium)
             }
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(entry.title, style = MaterialTheme.typography.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 if (entry.authors.isNotEmpty()) Text(entry.authors.joinToString(", "), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 val meta = listOfNotNull(sourceLabel, entry.published?.take(4), entry.language?.uppercase(), entry.series?.let { s -> entry.seriesIndex?.let { "$s #$it" } ?: s }).joinToString(" · ")
-                if (meta.isNotEmpty()) Text(meta, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                entry.summary?.takeIf { it.isNotBlank() }?.let { Text(it, style = MaterialTheme.typography.bodySmall, maxLines = 2, overflow = TextOverflow.Ellipsis) }
-                Spacer(Modifier.height(2.dp))
+                if (meta.isNotEmpty()) Text(meta, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                entry.summary?.takeIf { it.isNotBlank() }?.let { Text(it, style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+                Spacer(Modifier.height(3.dp))
                 when (match) {
-                    is LibraryMatchState.Owned -> Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Surface(shape = RoundedCornerShape(8.dp), color = MaterialTheme.colorScheme.primaryContainer, border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.4f))) {
-                            Row(Modifier.padding(horizontal = 8.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                                Icon(Icons.Default.Check, null, Modifier.size(14.dp)); Text("In Library", style = MaterialTheme.typography.labelSmall)
+                    is LibraryMatchState.Owned -> Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Surface(shape = RoundedCornerShape(6.dp), color = MaterialTheme.colorScheme.primaryContainer, border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.4f))) {
+                            Row(Modifier.padding(horizontal = 6.dp, vertical = 3.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+                                Icon(Icons.Default.Check, null, Modifier.size(13.dp)); Text("In Library", style = MaterialTheme.typography.labelSmall, maxLines = 1, softWrap = false)
                             }
                         }
-                        FilledTonalButton(onClick = { onOpenBook(match.bookId) }) { Text("Open") }
+                        OpdsActionButton("Open", primary = false, tonal = true, onClick = { onOpenBook(match.bookId) })
                     }
-                    is LibraryMatchState.Downloading -> Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    is LibraryMatchState.Downloading -> Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
                         TinyProgressBar(match.progress)
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                            Text("Downloading ${(match.progress * 100).toInt()}%", style = MaterialTheme.typography.labelSmall)
-                            TextButton(onClick = onCancel) { Text("Cancel") }
+                            Text("Downloading ${(match.progress * 100).toInt()}%", style = MaterialTheme.typography.labelSmall, maxLines = 1)
+                            OpdsActionButton("Cancel", primary = false, onClick = onCancel)
                         }
                     }
-                    LibraryMatchState.NotOwned -> Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        if (isResolving) { CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp); Text("Checking files…", style = MaterialTheme.typography.labelSmall) }
-                        else if (entry.isBorrowOnly) OutlinedButton(onClick = onOpenWeb) { Text("Borrow / Web") }
+                    LibraryMatchState.NotOwned -> Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        if (isResolving) { CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp); Text("Checking files…", style = MaterialTheme.typography.labelSmall, maxLines = 1) }
+                        else if (entry.isBorrowOnly) OpdsActionButton("Borrow / Web", primary = false, onClick = onOpenWeb)
                         else {
-                            Button(onClick = onDownload) { Text(if (entry.isLazyMetadata) "Download" else defaultLink?.let { "Get ${it.format.name}" } ?: "Download") }
-                            if (directLinks.size > 1) OutlinedButton(onClick = onFormats) { Text("Formats") }
+                            OpdsActionButton(if (entry.isLazyMetadata) "Download" else defaultLink?.let { "Get ${it.format.name}" } ?: "Download", primary = true, onClick = onDownload)
+                            if (directLinks.size > 1) OpdsActionButton("Formats", primary = false, onClick = onFormats)
                         }
                     }
                 }
@@ -362,4 +381,34 @@ private fun CatalogAuthDialog(config: CatalogSourceConfig, onSave: (String, Stri
         confirmButton = { Button(onClick = { if (isKey) onSave("", "", user) else onSave(user, pass, "") }) { Text("Save") } },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
     )
+}
+
+@Composable
+private fun OpdsCompactPill(label: String, selected: Boolean, icon: ImageVector?, onClick: () -> Unit) {
+    val shape = RoundedCornerShape(8.dp)
+    Surface(
+        shape = shape,
+        color = if (selected) MaterialTheme.colorScheme.secondaryContainer else Color.Transparent,
+        contentColor = if (selected) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
+        border = if (selected) null else BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+        modifier = Modifier.heightIn(min = 28.dp).clip(shape).clickable(onClick = onClick),
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp), modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)) {
+            if (icon != null) Icon(icon, contentDescription = null, modifier = Modifier.size(14.dp))
+            Text(label, style = MaterialTheme.typography.labelSmall, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
+        }
+    }
+}
+
+@Composable
+private fun OpdsActionButton(label: String, primary: Boolean, tonal: Boolean = false, onClick: () -> Unit) {
+    val shape = RoundedCornerShape(8.dp)
+    val bg = when { primary -> MaterialTheme.colorScheme.primary; tonal -> MaterialTheme.colorScheme.secondaryContainer; else -> Color.Transparent }
+    val fg = when { primary -> MaterialTheme.colorScheme.onPrimary; tonal -> MaterialTheme.colorScheme.onSecondaryContainer; else -> MaterialTheme.colorScheme.onSurface }
+    val border = if (primary || tonal) null else BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+    Surface(shape = shape, color = bg, contentColor = fg, border = border, modifier = Modifier.heightIn(min = 30.dp).clip(shape).clickable(onClick = onClick)) {
+        Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp)) {
+            Text(label, style = MaterialTheme.typography.labelMedium, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
+        }
+    }
 }

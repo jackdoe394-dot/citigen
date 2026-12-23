@@ -1,6 +1,17 @@
 @file:OptIn(ExperimentalMaterial3Api::class)
 
 package com.citigen.reader.ui
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
+import androidx.compose.ui.input.nestedscroll.NestedScrollSource
+import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.layout.onSizeChanged
+import kotlin.math.roundToInt
 
 import android.content.Intent
 import android.provider.OpenableColumns
@@ -172,14 +183,30 @@ fun AudiobooksScreen(
             )
         },
     ) { padding ->
-            Column(
-                modifier = Modifier
-                    .padding(padding)
-                    .padding(horizontal = 12.dp, vertical = 8.dp)
-                    .fillMaxSize(),
-                verticalArrangement = Arrangement.spacedBy(10.dp),
-            ) {
+        var headerH by remember { mutableStateOf(0) }
+        var headerCol by remember { mutableStateOf(0f) }
+        LaunchedEffect(state.results.isEmpty(), state.isSearching) { if (state.results.isEmpty() || state.isSearching) headerCol = 0f }
+        val headerScroll = remember {
+            object : NestedScrollConnection {
+                override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
+                    if (headerH <= 0 || available.y >= 0f || headerCol >= headerH) return Offset.Zero
+                    val next = (headerCol - available.y).coerceIn(0f, headerH.toFloat())
+                    return Offset(0f, headerCol - next).also { headerCol = next }
+                }
+                override fun onPostScroll(consumed: Offset, available: Offset, source: NestedScrollSource): Offset {
+                    if (headerH <= 0 || available.y <= 0f || headerCol <= 0f) return Offset.Zero
+                    val next = (headerCol - available.y).coerceIn(0f, headerH.toFloat())
+                    return Offset(0f, headerCol - next).also { headerCol = next }
+                }
+            }
+        }
+        Column(modifier = Modifier.padding(padding).padding(horizontal = 10.dp, vertical = 6.dp).fillMaxSize().nestedScroll(headerScroll), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Box(modifier = Modifier.fillMaxWidth().clipToBounds().layout { measurable, c ->
+                val pl = measurable.measure(c.copy(minHeight = 0)); val col = headerCol.roundToInt().coerceIn(0, pl.height)
+                layout(pl.width, (pl.height - col).coerceAtLeast(0)) { pl.placeRelative(0, -col) }
+            }.onSizeChanged { headerH = it.height }) {
                 AudiobookSearchHeader(state = state, viewModel = viewModel)
+            }
 
                 state.message?.let { msg ->
                     Card(
@@ -223,12 +250,14 @@ fun AudiobooksScreen(
                         modifier = Modifier
                             .fillMaxWidth()
                             .weight(1f),
-                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp),
                     ) {
                         if (state.query.isBlank()) {
                             item(key = "instant-header") {
                                 Text(
-                                    text = "Instant-Play Classics (Tap any book to listen)",
+                                    text = "Instant-Play Classics",
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
                                     style = MaterialTheme.typography.titleSmall,
                                     fontWeight = FontWeight.Bold,
                                     color = ModernTokens.TextPrimary,
@@ -372,57 +401,33 @@ fun AudiobooksScreen(
 }
 
 @Composable
-private fun AudiobookSearchHeader(
-    state: AudiobookUiState,
-    viewModel: AudiobookViewModel,
-) {
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        OutlinedTextField(
-            value = state.query,
-            onValueChange = viewModel::setQuery,
-            placeholder = { Text("Search LibriVox & Internet Archive audiobooks…") },
-            singleLine = true,
-            shape = RoundedCornerShape(16.dp),
-            modifier = Modifier.fillMaxWidth(),
-            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-            keyboardActions = KeyboardActions(onSearch = { viewModel.search() }),
-            leadingIcon = {
-                IconButton(onClick = viewModel::search) {
-                    Icon(Icons.Filled.Search, contentDescription = "Search")
+private fun AudiobookSearchHeader(state: AudiobookUiState, viewModel: AudiobookViewModel) {
+    val accent = LocalAppTheme.current.accent
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Surface(shape = RoundedCornerShape(10.dp), color = SciFiPanel.copy(alpha = 0.45f), border = BorderStroke(1.dp, ModernTokens.SubtleBorder), modifier = Modifier.fillMaxWidth().heightIn(min = 38.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 3.dp)) {
+                IconButton(onClick = viewModel::search, modifier = Modifier.size(30.dp)) {
+                    Icon(Icons.Filled.Search, contentDescription = "Search", tint = ModernTokens.TextPrimary, modifier = Modifier.size(18.dp))
                 }
-            },
-            trailingIcon = {
+                Box(modifier = Modifier.weight(1f).padding(horizontal = 2.dp), contentAlignment = Alignment.CenterStart) {
+                    if (state.query.isEmpty()) Text("Search audiobooks…", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
+                    BasicTextField(value = state.query, onValueChange = viewModel::setQuery, singleLine = true, textStyle = MaterialTheme.typography.bodyMedium.copy(color = ModernTokens.TextPrimary), cursorBrush = SolidColor(accent), keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search), keyboardActions = KeyboardActions(onSearch = { viewModel.search() }), modifier = Modifier.fillMaxWidth())
+                }
                 if (state.query.isNotBlank()) {
-                    IconButton(onClick = { viewModel.setQuery("") }) {
-                        Icon(Icons.Filled.Close, contentDescription = "Clear search")
+                    IconButton(onClick = { viewModel.setQuery("") }, modifier = Modifier.size(28.dp)) {
+                        Icon(Icons.Filled.Close, contentDescription = "Clear search", tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(16.dp))
                     }
                 }
-            },
-        )
-
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .horizontalScroll(rememberScrollState()),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
+            }
+        }
+        Row(modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
             audioLanguages.forEach { (code, label) ->
                 val selected = state.language == code
-                Surface(
-                    onClick = { viewModel.setLanguage(code) },
-                    shape = RoundedCornerShape(999.dp),
-                    color = if (selected) ModernTokens.AccentBlue.copy(alpha = 0.22f) else ModernTokens.CardSurface,
-                    contentColor = if (selected) ModernTokens.AccentBlue else ModernTokens.TextPrimary,
-                    border = BorderStroke(
-                        1.dp,
-                        if (selected) ModernTokens.AccentBlue else ModernTokens.SubtleBorder,
-                    ),
-                ) {
-                    Text(
-                        text = label,
-                        style = MaterialTheme.typography.labelMedium,
-                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 7.dp),
-                    )
+                val shape = RoundedCornerShape(999.dp)
+                Surface(shape = shape, color = if (selected) ModernTokens.AccentBlue.copy(alpha = 0.22f) else ModernTokens.CardSurface, contentColor = if (selected) ModernTokens.AccentBlue else ModernTokens.TextPrimary, border = BorderStroke(1.dp, if (selected) ModernTokens.AccentBlue else ModernTokens.SubtleBorder), modifier = Modifier.heightIn(min = 28.dp).clip(shape).clickable { viewModel.setLanguage(code) }) {
+                    Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)) {
+                        Text(label, style = MaterialTheme.typography.labelSmall, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
+                    }
                 }
             }
         }
@@ -431,86 +436,42 @@ private fun AudiobookSearchHeader(
 
 @Composable
 private fun AudiobookResultCard(
-    book: AudiobookItem,
-    isActive: Boolean,
-    isPlaying: Boolean,
-    isStarting: Boolean,
-    onCardClick: () -> Unit,
-    onPlayOrPause: () -> Unit,
-    onOpenChapters: () -> Unit,
-    onDeleteCustom: (() -> Unit)? = null,
+    book: AudiobookItem, isActive: Boolean, isPlaying: Boolean, isStarting: Boolean,
+    onCardClick: () -> Unit, onPlayOrPause: () -> Unit, onOpenChapters: () -> Unit, onDeleteCustom: (() -> Unit)? = null,
 ) {
-    Card(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clickable(onClick = onCardClick),
-        colors = CardDefaults.cardColors(containerColor = SciFiPanelStrong.copy(alpha = 0.48f)),
-    ) {
-        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    Card(modifier = Modifier.fillMaxWidth().clickable(onClick = onCardClick), colors = CardDefaults.cardColors(containerColor = SciFiPanelStrong.copy(alpha = 0.48f))) {
+        Column(Modifier.padding(9.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-            AsyncImage(
-                model = book.coverUrl,
-                contentDescription = book.title,
-                contentScale = ContentScale.Crop,
-                modifier = Modifier
-                    .size(64.dp)
-                    .clip(RoundedCornerShape(10.dp))
-                    .background(MaterialTheme.colorScheme.surfaceVariant),
-            )
-            Spacer(Modifier.width(12.dp))
-            Column(Modifier.weight(1f)) {
-                Text(
-                    text = book.title,
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.SemiBold,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                Text(
-                    text = book.author,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                Spacer(Modifier.height(4.dp))
-                val st = when { isStarting -> "Starting…"; isPlaying -> "Playing · Tap for chapters"; isActive -> "Paused · Tap for chapters"; else -> "Tap to play" }
-                val meta = listOfNotNull(st, book.language?.takeIf { it.isNotBlank() }, book.year?.takeIf { it.isNotBlank() }).joinToString(" · ")
-                Text(meta, style = MaterialTheme.typography.labelSmall, maxLines = 1, overflow = TextOverflow.Ellipsis, color = if (isActive || isStarting) ModernTokens.AccentBlue else MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-            }
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) {
-            if (onDeleteCustom != null) {
-                IconButton(onClick = onDeleteCustom) {
-                    Icon(
-                        imageVector = Icons.Filled.Delete,
-                        contentDescription = "Remove website",
-                        tint = Color(0xFFEF4444),
-                    )
+                AsyncImage(model = book.coverUrl, contentDescription = book.title, contentScale = ContentScale.Crop, modifier = Modifier.size(50.dp).clip(RoundedCornerShape(8.dp)).background(MaterialTheme.colorScheme.surfaceVariant))
+                Spacer(Modifier.width(10.dp))
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text(book.title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    Text(book.author, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    val st = when { isStarting -> "Starting…"; isPlaying -> "Playing · Chapters"; isActive -> "Paused · Chapters"; else -> "Tap to play" }
+                    val meta = listOfNotNull(st, book.language?.takeIf { it.isNotBlank() }, book.year?.takeIf { it.isNotBlank() }).joinToString(" · ")
+                    Text(meta, style = MaterialTheme.typography.labelSmall, maxLines = 1, overflow = TextOverflow.Ellipsis, color = if (isActive || isStarting) ModernTokens.AccentBlue else MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
-            IconButton(onClick = onOpenChapters) {
-                Icon(
-                    imageVector = Icons.AutoMirrored.Filled.List,
-                    contentDescription = "Chapters & controls",
-                )
-            }
-            FilledTonalButton(onClick = onPlayOrPause) {
-                if (isStarting) {
-                    CircularProgressIndicator(
-                        modifier = Modifier.size(16.dp),
-                        strokeWidth = 2.dp,
-                    )
-                } else {
-                    Icon(
-                        imageVector = if (isPlaying) Icons.Filled.Pause else Icons.Filled.PlayArrow,
-                        contentDescription = null,
-                        modifier = Modifier.size(18.dp),
-                    )
-                    Spacer(Modifier.width(4.dp))
-                    Text(if (isPlaying) "Pause" else "Play", maxLines = 1, softWrap = false)
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.End), verticalAlignment = Alignment.CenterVertically) {
+                val shape = RoundedCornerShape(8.dp)
+                if (onDeleteCustom != null) {
+                    Surface(shape = shape, color = Color.Transparent, border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant), modifier = Modifier.size(30.dp).clip(shape).clickable(onClick = onDeleteCustom)) {
+                        Box(contentAlignment = Alignment.Center) { Icon(Icons.Filled.Delete, contentDescription = "Remove website", tint = Color(0xFFEF4444), modifier = Modifier.size(16.dp)) }
+                    }
                 }
-            }
+                Surface(shape = shape, color = Color.Transparent, contentColor = MaterialTheme.colorScheme.onSurface, border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant), modifier = Modifier.size(30.dp).clip(shape).clickable(onClick = onOpenChapters)) {
+                    Box(contentAlignment = Alignment.Center) { Icon(Icons.AutoMirrored.Filled.List, contentDescription = "Chapters & controls", modifier = Modifier.size(16.dp)) }
+                }
+                Surface(shape = shape, color = MaterialTheme.colorScheme.secondaryContainer, contentColor = MaterialTheme.colorScheme.onSecondaryContainer, modifier = Modifier.heightIn(min = 30.dp).clip(shape).clickable(onClick = onPlayOrPause)) {
+                    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)) {
+                        if (isStarting) CircularProgressIndicator(modifier = Modifier.size(14.dp), strokeWidth = 2.dp)
+                        else {
+                            Icon(if (isPlaying) Icons.Filled.Pause else Icons.Filled.PlayArrow, contentDescription = null, modifier = Modifier.size(15.dp))
+                            Spacer(Modifier.width(4.dp))
+                            Text(if (isPlaying) "Pause" else "Play", style = MaterialTheme.typography.labelMedium, maxLines = 1, softWrap = false)
+                        }
+                    }
+                }
             }
         }
     }
