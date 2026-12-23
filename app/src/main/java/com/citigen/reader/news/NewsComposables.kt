@@ -1060,30 +1060,31 @@ fun NewspapersSearchScreen(
                         modifier = Modifier.fillMaxWidth(),
                     )
                     Spacer(modifier = Modifier.height(6.dp))
-                    NewsCompactFilterBar(
-                        engine = state.engine,
-                        newspapers = state.newspapers,
-                        topics = state.topics,
-                        selectedPaperId = selectedPaperId,
-                        selectedRegion = selectedRegion,
-                        selectedTopic = selectedTopic,
-                        onSelectEngine = { viewModel.setEngine(it); selectedPaperId = null; selectedTopic = NewsTopicSpec.allTopic },
-                        onSelectPaper = { selectedPaperId = it; if (it != null) viewModel.requestNewspaperRefresh(it) },
-                        onSelectRegion = { r ->
-                            selectedRegion = r
-                            if (selectedPaperId != null && state.newspapers.none { it.id == selectedPaperId && (r == NewsRegion.ALL || it.region == r) }) selectedPaperId = null
-                            viewModel.requestRegionRefresh(r)
-                        },
-                        onSelectTopic = { selectedTopic = it },
-                    )
                     val failingTotal = state.newspapers.count { it.consecutiveFailures > 0 }
-                    if (failingTotal > 0 || showFailingOnly) {
-                        Spacer(modifier = Modifier.height(6.dp))
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(6.dp),
-                            modifier = Modifier.fillMaxWidth(),
-                        ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .horizontalScroll(rememberScrollState()),
+                    ) {
+                        NewsCompactFilterBar(
+                            engine = state.engine,
+                            newspapers = state.newspapers,
+                            topics = state.topics,
+                            selectedPaperId = selectedPaperId,
+                            selectedRegion = selectedRegion,
+                            selectedTopic = selectedTopic,
+                            onSelectEngine = { viewModel.setEngine(it); selectedPaperId = null; selectedTopic = NewsTopicSpec.allTopic },
+                            onSelectPaper = { selectedPaperId = it; if (it != null) viewModel.requestNewspaperRefresh(it) },
+                            onSelectRegion = { r ->
+                                selectedRegion = r
+                                if (selectedPaperId != null && state.newspapers.none { it.id == selectedPaperId && (r == NewsRegion.ALL || it.region == r) }) selectedPaperId = null
+                                viewModel.requestRegionRefresh(r)
+                            },
+                            onSelectTopic = { selectedTopic = it },
+                        )
+                        if (failingTotal > 0 || showFailingOnly) {
                             Surface(
                                 onClick = { showFailingOnly = !showFailingOnly },
                                 shape = RoundedCornerShape(8.dp),

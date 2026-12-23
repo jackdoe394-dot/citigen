@@ -200,9 +200,9 @@ fun AudiobooksScreen(
                 }
             }
         }
-        Column(modifier = Modifier.padding(padding).padding(horizontal = 10.dp, vertical = 6.dp).fillMaxSize().nestedScroll(headerScroll), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Column(modifier = Modifier.padding(padding).padding(horizontal = 10.dp, vertical = 6.dp).fillMaxSize(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Box(modifier = Modifier.fillMaxWidth().clipToBounds().layout { measurable, c ->
-                val pl = measurable.measure(c.copy(minHeight = 0)); val col = headerCol.roundToInt().coerceIn(0, pl.height)
+                val pl = measurable.measure(c.copy(minHeight = 0)); val col = 0
                 layout(pl.width, (pl.height - col).coerceAtLeast(0)) { pl.placeRelative(0, -col) }
             }.onSizeChanged { headerH = it.height }) {
                 AudiobookSearchHeader(state = state, viewModel = viewModel)

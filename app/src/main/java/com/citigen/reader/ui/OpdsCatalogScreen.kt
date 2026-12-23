@@ -112,10 +112,10 @@ fun OpdsCatalogScreen(
                 }
             }
         }
-        Column(modifier = Modifier.fillMaxSize().padding(padding).nestedScroll(headerScroll)) {
+        Column(modifier = Modifier.fillMaxSize().padding(padding)) {
             Column(
                 modifier = Modifier.fillMaxWidth().clipToBounds().layout { m, c ->
-                    val pl = m.measure(c.copy(minHeight = 0)); val col = headerCol.roundToInt().coerceIn(0, pl.height)
+                    val pl = m.measure(c.copy(minHeight = 0)); val col = 0
                     layout(pl.width, (pl.height - col).coerceAtLeast(0)) { pl.placeRelative(0, -col) }
                 }.onSizeChanged { headerH = it.height }.padding(top = 4.dp, bottom = 2.dp),
                 verticalArrangement = Arrangement.spacedBy(5.dp),
