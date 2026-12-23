@@ -203,6 +203,39 @@ private fun WordsTab(
                 if (word.notes.isNotBlank()) {
                     Text("Note: ${word.notes}", style = MaterialTheme.typography.bodySmall, maxLines = 3)
                 }
+                var editing by remember(word.id) { mutableStateOf(false) }
+                var draftDef by remember(word.id, word.definition) { mutableStateOf(word.definition.orEmpty()) }
+                var draftNotes by remember(word.id, word.notes) { mutableStateOf(word.notes) }
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    TextButton(onClick = { editing = !editing }) {
+                        Text(if (editing) "Close" else "Edit note / definition")
+                    }
+                }
+                if (editing) {
+                    OutlinedTextField(
+                        value = draftDef,
+                        onValueChange = { draftDef = it },
+                        label = { Text("Definition") },
+                        modifier = Modifier.fillMaxWidth(),
+                        maxLines = 3,
+                    )
+                    OutlinedTextField(
+                        value = draftNotes,
+                        onValueChange = { draftNotes = it },
+                        label = { Text("Notes") },
+                        modifier = Modifier.fillMaxWidth(),
+                        maxLines = 3,
+                    )
+                    TextButton(
+                        onClick = {
+                            viewModel.saveDefinition(word.id, draftDef.trim())
+                            viewModel.saveNotes(word.id, draftNotes.trim())
+                            editing = false
+                        },
+                    ) {
+                        Text("Save")
+                    }
+                }
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
                     TextButton(onClick = { viewModel.remove(word) }) { Text("Remove") }
                 }

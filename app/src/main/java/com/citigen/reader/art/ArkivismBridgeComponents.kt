@@ -127,22 +127,28 @@ fun ArkivismImportBottomSheet(
                         fontWeight = FontWeight.Bold,
                     )
 
-                    AssistChip(
-                        onClick = {},
-                        label = {
-                            Text(
-                                text = "CC0 Public Domain",
-                                style = MaterialTheme.typography.labelSmall,
-                            )
-                        },
-                        leadingIcon = {
+                    Surface(
+                        shape = MaterialTheme.shapes.small,
+                        color = MaterialTheme.colorScheme.secondaryContainer,
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        ) {
                             Icon(
                                 Icons.Filled.Public,
                                 contentDescription = null,
                                 modifier = Modifier.size(14.dp),
+                                tint = MaterialTheme.colorScheme.onSecondaryContainer,
                             )
-                        },
-                    )
+                            Text(
+                                text = "CC0 Public Domain",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSecondaryContainer,
+                            )
+                        }
+                    }
 
                     AsyncImage(
                         model = uiState.draft.imageUrl,

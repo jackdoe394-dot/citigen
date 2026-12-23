@@ -2395,6 +2395,7 @@ private fun SearchResultsOverlay(
     totalPages: Int,
     onResult: (SearchResult) -> Unit,
     onDismiss: () -> Unit,
+    onCancelOcr: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
 ) {
     Card(modifier = modifier.fillMaxWidth().heightIn(max = 280.dp)) {
@@ -2411,12 +2412,22 @@ private fun SearchResultsOverlay(
             }
             HorizontalDivider()
             if (indexing && totalPages > 0) {
-                Text(
-                    text = "Building searchable text… $indexedPages/$totalPages pages",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.padding(vertical = 6.dp),
-                )
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
+                ) {
+                    Text(
+                        text = "Building searchable text… $indexedPages/$totalPages pages",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.weight(1f),
+                    )
+                    if (onCancelOcr != null) {
+                        TextButton(onClick = onCancelOcr) {
+                            Text("Cancel")
+                        }
+                    }
+                }
             }
             LazyColumn(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 items(results) { result ->

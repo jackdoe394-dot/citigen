@@ -457,46 +457,6 @@ private fun RadioCard(onOpen: () -> Unit) {
     }
 }
 
-@Composable
-private fun SciFiBackdrop() {
-    // No opaque gradient here: the active artwork/wallpaper shows through the
-    // deck. Only the low-alpha telemetry grid and glow remain.
-    val gridColor = MaterialTheme.colorScheme.primary
-    val glowColor = MaterialTheme.colorScheme.secondary
-    Canvas(modifier = Modifier.fillMaxSize()) {
-        val step = 52.dp.toPx()
-        var x = 0f
-        while (x <= size.width) {
-            drawLine(
-                color = gridColor.copy(alpha = 0.055f),
-                start = Offset(x, 0f),
-                end = Offset(x, size.height),
-                strokeWidth = 1f,
-            )
-            x += step
-        }
-        var y = 0f
-        while (y <= size.height) {
-            drawLine(
-                color = gridColor.copy(alpha = 0.045f),
-                start = Offset(0f, y),
-                end = Offset(size.width, y),
-                strokeWidth = 1f,
-            )
-            y += step
-        }
-        drawCircle(
-            center = Offset(size.width * 0.86f, size.height * 0.07f),
-            radius = 190.dp.toPx(),
-            color = gridColor.copy(alpha = 0.07f),
-        )
-        drawCircle(
-            center = Offset(size.width * 0.86f, size.height * 0.07f),
-            radius = 120.dp.toPx(),
-            color = glowColor.copy(alpha = 0.05f),
-        )
-    }
-}
 
 @Composable
 private fun HomeHeader() {

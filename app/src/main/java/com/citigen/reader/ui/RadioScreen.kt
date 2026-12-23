@@ -127,6 +127,14 @@ fun RadioScreen(
                     }
                 },
                 actions = {
+                    if (state.activeStation != null && (state.isPlaying || state.isConnecting)) {
+                        TextButton(onClick = viewModel::rewindLive15s) {
+                            Text("-15s", color = Color.White)
+                        }
+                        TextButton(onClick = viewModel::jumpToLiveEdge) {
+                            Text("Live", color = appTheme.accent)
+                        }
+                    }
                     if (state.activeStation != null && state.totalStreamsCount > 1 &&
                         (state.isPlaying || state.isConnecting)
                     ) {

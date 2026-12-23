@@ -183,7 +183,6 @@ fun ScientificArticlesScreen(
     var headerH by remember { mutableStateOf(0) }
     var headerCol by remember { mutableStateOf(0f) }
     LaunchedEffect(state.results.isEmpty(), state.isSearching) { if (state.results.isEmpty() || state.isSearching) headerCol = 0f }
-    LaunchedEffect(state.downloadedOnly) { if (state.downloadedOnly) viewModel.setDownloadedOnly(false) }
     val headerScroll = remember {
         object : NestedScrollConnection {
             override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
