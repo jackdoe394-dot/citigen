@@ -1,4 +1,6 @@
 package com.citigen.reader.ui
+import androidx.compose.material.icons.filled.Warning
+import androidx.compose.material3.Button
 
 import android.content.ClipData
 import android.content.ClipboardManager
@@ -91,6 +93,7 @@ fun BookCompanionScreen(
     onOpenApiKeysGuide: (() -> Unit)? = null,
 ) {
     val context = LocalContext.current
+    val ocrBlocked = !state.ocrMissingMessage.isNullOrBlank()
     var input by remember { mutableStateOf("") }
     var menuExpanded by remember { mutableStateOf(false) }
     var engineMenuExpanded by remember { mutableStateOf(false) }
@@ -255,6 +258,28 @@ Box {
                 }
             }
 
+            state.ocrMissingMessage?.let { ocrMsg ->
+                Surface(
+                    color = MaterialTheme.colorScheme.errorContainer,
+                    shape = MaterialTheme.shapes.small,
+                    modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp),
+                ) {
+                    Column(
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Icon(Icons.Default.Warning, contentDescription = null, tint = MaterialTheme.colorScheme.onErrorContainer, modifier = Modifier.size(18.dp))
+                            Text("OCR text layer required", color = MaterialTheme.colorScheme.onErrorContainer, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
+                        }
+                        Text(text = ocrMsg, color = MaterialTheme.colorScheme.onErrorContainer, style = MaterialTheme.typography.bodySmall)
+                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                            Button(onClick = onBack) { Text("Back to Book") }
+                        }
+                    }
+                }
+            }
+
             // Scope + Live Web Toggle Row
             Row(
                 modifier = Modifier
@@ -307,7 +332,7 @@ Box {
                     targetLanguageLabel = defaultTargetLangName,
                     onClear = onClearPassage,
                     onTranslate = { onTranslateSelection(defaultTargetLangCode, defaultTargetLangName) },
-                    onQuickPrompt = onSendMessage,
+                    onQuickPrompt = { if (!ocrBlocked) onSendMessage(it) },
                     modifier = Modifier.padding(bottom = 8.dp),
                 )
             }
@@ -323,24 +348,27 @@ Box {
                 OutlinedTextField(
                     value = input,
                     onValueChange = { input = it },
-                    placeholder = { Text("Ask about this book, author, or themes…") },
+                    enabled = !ocrBlocked,
+                    placeholder = { Text(if (ocrBlocked) "Build OCR text layer from the book menu to ask questions…" else "Ask about this book, author, or themes…") },
                     modifier = Modifier.weight(1f),
                     maxLines = 3,
                 )
-                VoiceMicButton(
-                    onTranscript = { spoken ->
-                        input = if (input.isBlank()) spoken else "$input $spoken"
-                    },
-                )
+                if (!ocrBlocked) {
+                    VoiceMicButton(
+                        onTranscript = { spoken ->
+                            input = if (input.isBlank()) spoken else "$input $spoken"
+                        },
+                    )
+                }
                 FilledIconButton(
                     onClick = {
                         val trimmed = input.trim()
-                        if (trimmed.isNotEmpty() && !state.isThinking) {
+                        if (trimmed.isNotEmpty() && !state.isThinking && !ocrBlocked) {
                             input = ""
                             onSendMessage(trimmed)
                         }
                     },
-                    enabled = input.isNotBlank() && !state.isThinking,
+                    enabled = !ocrBlocked && input.isNotBlank() && !state.isThinking,
                 ) {
                     Icon(Icons.AutoMirrored.Filled.Send, contentDescription = "Send")
                 }
@@ -375,7 +403,7 @@ Box {
                     LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         items(starters) { item ->
                             SuggestionChip(
-                                onClick = { onSendMessage(item.prompt) },
+                                onClick = { if (!ocrBlocked) onSendMessage(item.prompt) },
                                 label = { Text(item.label) },
                             )
                         }
@@ -391,7 +419,7 @@ Box {
                         val isLastAssistant = !msg.isUser && msg == state.messages.lastOrNull()
                         CompanionBubble(
                             message = msg,
-                            showFollowUps = isLastAssistant && !state.isThinking,
+                            showFollowUps = isLastAssistant && !state.isThinking && !ocrBlocked,
                             onInspectEvidence = { inspectedEvidence = it },
                             onSaveNote = {
                                 onSaveNote(msg.text)

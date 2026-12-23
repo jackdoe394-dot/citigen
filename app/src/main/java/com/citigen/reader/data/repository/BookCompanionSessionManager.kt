@@ -122,6 +122,7 @@ class BookCompanionSessionManager(
                 isAutoEngine = isAutoMode(),
                 availableEngines = configuredEngines(),
                 attachedPassage = passage?.trim()?.takeIf { it.isNotBlank() } ?: st.attachedPassage,
+                ocrMissingMessage = null,
             )
         }
     }
@@ -156,6 +157,11 @@ class BookCompanionSessionManager(
                     flow(bookId).update { it.copy(batchProgress = status) }
                     CompanionTaskForegroundService.startOrUpdate(appContext, notifTitle, status, bookId)
                 }
+            } catch (ce: CancellationException) {
+                flow(bookId).update { it.copy(isThinking = false, batchProgress = null) }
+                throw ce
+            } catch (e: Throwable) {
+                applyFailure(bookId, e, "Could not complete request.")
             } finally {
                 val after = flow(bookId).value
                 when {
@@ -171,17 +177,19 @@ class BookCompanionSessionManager(
         }
     }
 
-    private fun applyFailure(bookId: String, err: Throwable, fallback: String) {
+    private fun applyFailure(bookId: String, err: Throwable, fallback: String, rollbackMsgId: String? = null) {
         flow(bookId).update { st ->
-            if (err is OcrLayerMissingException) st.copy(isThinking = false, batchProgress = null, ocrMissingMessage = err.message ?: fallback, errorMessage = null)
+            val msgs = if (err is OcrLayerMissingException && rollbackMsgId != null) st.messages.filterNot { it.id == rollbackMsgId } else st.messages
+            if (err is OcrLayerMissingException) st.copy(messages = msgs, isThinking = false, batchProgress = null, ocrMissingMessage = err.message ?: fallback, errorMessage = null)
             else st.copy(isThinking = false, batchProgress = null, errorMessage = err.message ?: fallback)
         }
+        if (err is OcrLayerMissingException && rollbackMsgId != null) saveMessages(bookId, flow(bookId).value.messages)
     }
 
     fun sendMessage(bookId: String, rawQuestion: String) {
         val q = rawQuestion.trim()
         val st = flow(bookId).value
-        if (q.isEmpty() || st.isThinking || st.bookId.isBlank()) return
+        if (q.isEmpty() || st.isThinking || st.bookId.isBlank() || st.ocrMissingMessage != null) return
 
         val narrow = Regex("""\b(page|pages|pagina|pagini|chapter|capitol\w*|paragraph|paragraf\w*|section|secțiun\w*|sectiun\w*|quote|passage|pasaj\w*)\b""", RegexOption.IGNORE_CASE).containsMatchIn(q)
         val asksSum = Regex("""(\bsummar(y|ize|ise|izing)\b|\brezuma\w*\b|\brezumă\w*\b|\bwhat\s+is\s+(this|the)\s+(book|document|novel|work)\s+about\b|\bdespre\s+ce\s+(este|e)\s+(cartea|documentul)\b|\bfull\s+overview\b)""", RegexOption.IGNORE_CASE).containsMatchIn(q)
@@ -203,14 +211,14 @@ class BookCompanionSessionManager(
                     flow(bookId).update { it.copy(isThinking = false, batchProgress = null, activeEngine = out.usedEngine, messages = it.messages + aiMsg) }
                     saveMessages(bookId, flow(bookId).value.messages)
                 },
-                onFailure = { applyFailure(bookId, it, "Could not get a response.") },
+                onFailure = { applyFailure(bookId, it, "Could not get a response.", rollbackMsgId = userMsg.id) },
             )
         }
     }
 
     fun runWholeBookMapReduceSummary(bookId: String, displayPrompt: String = "Summarize the entire book.") {
         val st = flow(bookId).value
-        if (st.isThinking || st.bookId.isBlank()) return
+        if (st.isThinking || st.bookId.isBlank() || st.ocrMissingMessage != null) return
         val userMsg = CompanionChatMessage(UUID.randomUUID().toString(), true, displayPrompt)
         flow(bookId).update { it.copy(messages = it.messages + userMsg, attachedPassage = null, isThinking = true, batchProgress = "Scanning all pages…", errorMessage = null, ocrMissingMessage = null) }
         saveMessages(bookId, flow(bookId).value.messages)
@@ -222,7 +230,7 @@ class BookCompanionSessionManager(
                     flow(bookId).update { it.copy(isThinking = false, batchProgress = null, activeEngine = out.usedEngine, messages = it.messages + aiMsg) }
                     saveMessages(bookId, flow(bookId).value.messages)
                 },
-                onFailure = { applyFailure(bookId, it, "Could not summarize the book.") },
+                onFailure = { applyFailure(bookId, it, "Could not summarize the book.", rollbackMsgId = userMsg.id) },
             )
         }
     }

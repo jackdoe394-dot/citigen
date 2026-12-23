@@ -1,4 +1,24 @@
 package com.citigen.reader.ui.ai
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.filled.VpnKey
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.Surface
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
+import androidx.compose.ui.input.nestedscroll.NestedScrollSource
+import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.text.style.TextOverflow
+import kotlin.math.roundToInt
 
 import android.content.ClipData
 import android.content.ClipboardManager
@@ -79,6 +99,7 @@ fun StandaloneAiScreen(
     onAskGeneralAiWithEngine: (suspend (question: String, history: List<Pair<Boolean, String>>) -> Result<Pair<String, String>>)? = null,
 ) {
     val context = LocalContext.current
+    val keyboardController = LocalSoftwareKeyboardController.current
     val scope = rememberCoroutineScope()
     val listState = rememberLazyListState()
     val notesStore = remember(context) { GeneralAiNotesStore(context) }
@@ -97,6 +118,7 @@ fun StandaloneAiScreen(
         val trimmed = rawPrompt.trim()
         if (trimmed.isEmpty() || isSending) return
         query = ""
+        keyboardController?.hide()
         val historySnapshot = messages.map { it.isUser to it.text }
         messages += GeneralAiChatMessage(isUser = true, text = trimmed)
         isSending = true
@@ -123,177 +145,95 @@ fun StandaloneAiScreen(
         }
     }
 
-    LaunchedEffect(messages.size) {
-        if (messages.isNotEmpty()) listState.animateScrollToItem(messages.lastIndex)
+    var showApiMenu by remember { mutableStateOf(false) }
+    var showOverflowMenu by remember { mutableStateOf(false) }
+    var headerH by remember { mutableStateOf(0) }
+    var headerCol by remember { mutableStateOf(0f) }
+
+    LaunchedEffect(messages.size, isSending) {
+        if (messages.isEmpty()) headerCol = 0f
+        else listState.animateScrollToItem(if (isSending) messages.size else messages.lastIndex)
+    }
+
+    val headerScroll = remember {
+        object : NestedScrollConnection {
+            override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
+                if (headerH <= 0 || available.y >= 0f || headerCol >= headerH) return Offset.Zero
+                val next = (headerCol - available.y).coerceIn(0f, headerH.toFloat())
+                return Offset(0f, headerCol - next).also { headerCol = next }
+            }
+            override fun onPostScroll(consumed: Offset, available: Offset, source: NestedScrollSource): Offset {
+                if (headerH <= 0 || available.y <= 0f || headerCol <= 0f) return Offset.Zero
+                val next = (headerCol - available.y).coerceIn(0f, headerH.toFloat())
+                return Offset(0f, headerCol - next).also { headerCol = next }
+            }
+        }
     }
 
     Column(
-        modifier = modifier
-            .fillMaxSize()
-            .background(Color.Transparent)
-            .statusBarsPadding()
-            .padding(top = 28.dp, start = 16.dp, end = 16.dp, bottom = 12.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp),
+        modifier = modifier.fillMaxSize().background(Color.Transparent).statusBarsPadding().imePadding()
+            .padding(top = 6.dp, start = 10.dp, end = 10.dp, bottom = 8.dp).nestedScroll(headerScroll),
+        verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
-        ApplyApiKeysInfoButton(onOpenSettings = onOpenSettings, onOpenApiKeysGuide = onOpenApiKeysGuide)
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .clip(RoundedCornerShape(16.dp))
-                .background(cardBg)
-                .border(1.dp, borderCol, RoundedCornerShape(16.dp))
-                .padding(horizontal = 14.dp, vertical = 10.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Box(
-                modifier = Modifier
-                    .size(38.dp)
-                    .clip(RoundedCornerShape(10.dp))
-                    .background(emerald.copy(alpha = 0.16f)),
-                contentAlignment = Alignment.Center,
-            ) {
-                Icon(Icons.Filled.AutoAwesome, contentDescription = null, tint = emerald, modifier = Modifier.size(20.dp))
+        Row(modifier = Modifier.fillMaxWidth().padding(horizontal = 2.dp, vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
+            Box(modifier = Modifier.size(32.dp).clip(RoundedCornerShape(9.dp)).background(emerald.copy(alpha = 0.16f)), contentAlignment = Alignment.Center) {
+                Icon(Icons.Filled.AutoAwesome, contentDescription = null, tint = emerald, modifier = Modifier.size(18.dp))
             }
-            Spacer(Modifier.width(12.dp))
+            Spacer(Modifier.width(8.dp))
             Column(modifier = Modifier.weight(1f)) {
-                Text("General AI Assistant", color = Color.White, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                Text(activeEngineLabel, color = Color(0xFFE2E8F0), style = MaterialTheme.typography.bodySmall)
+                Text("AI Assistant", color = Color.White, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
+                Text(activeEngineLabel, color = Color(0xFFCBD5E1), style = MaterialTheme.typography.labelSmall, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
             }
-            TextButton(onClick = { showSavedNotes = true }) {
-                Icon(Icons.Filled.Bookmarks, contentDescription = "Saved notes", tint = emerald, modifier = Modifier.size(18.dp))
-                Spacer(Modifier.width(4.dp))
-                Text(if (savedNotes.isEmpty()) "Notes" else "Notes (${savedNotes.size})", color = Color.White, fontSize = 12.sp)
+            Box {
+                IconButton(onClick = { showApiMenu = true }, modifier = Modifier.size(34.dp)) {
+                    Icon(Icons.Filled.VpnKey, contentDescription = "API keys", tint = emerald, modifier = Modifier.size(19.dp))
+                }
+                DropdownMenu(expanded = showApiMenu, onDismissRequest = { showApiMenu = false }) {
+                    DropdownMenuItem(text = { Text("API keys guide") }, onClick = { showApiMenu = false; onOpenApiKeysGuide?.invoke() })
+                    DropdownMenuItem(text = { Text("API settings") }, onClick = { showApiMenu = false; onOpenSettings?.invoke() })
+                }
+            }
+            IconButton(onClick = { showSavedNotes = true }, modifier = Modifier.size(34.dp)) {
+                Icon(Icons.Filled.Bookmarks, contentDescription = if (savedNotes.isEmpty()) "Saved notes" else "Saved notes (${savedNotes.size})", tint = emerald, modifier = Modifier.size(19.dp))
+            }
+            Box {
+                IconButton(onClick = { showOverflowMenu = true }, modifier = Modifier.size(34.dp)) {
+                    Icon(Icons.Filled.MoreVert, contentDescription = "Chat actions", tint = Color.White, modifier = Modifier.size(19.dp))
+                }
+                DropdownMenu(expanded = showOverflowMenu, onDismissRequest = { showOverflowMenu = false }) {
+                    DropdownMenuItem(text = { Text("Copy chat") }, enabled = messages.isNotEmpty(), onClick = { showOverflowMenu = false; copyAiText(context, formatConversation(messages), "Citigen AI chat") })
+                    DropdownMenuItem(text = { Text("Save chat") }, enabled = messages.isNotEmpty(), onClick = {
+                        showOverflowMenu = false
+                        val firstQ = messages.firstOrNull { it.isUser }?.text ?: "AI Conversation"
+                        noteDraft = Triple(firstQ.take(60), formatConversation(messages), activeEngineLabel)
+                    })
+                    DropdownMenuItem(text = { Text("Clear") }, enabled = messages.isNotEmpty(), onClick = { showOverflowMenu = false; messages.clear() })
+                }
             }
         }
 
         if (availableEngines.isNotEmpty() && onSelectPreferredEngine != null) {
-            LazyRow(
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                contentPadding = PaddingValues(horizontal = 2.dp),
-            ) {
-                item {
-                    FilterChip(
-                        selected = preferredEngine == null,
-                        onClick = { onSelectPreferredEngine(null) },
-                        label = { Text("Auto", fontSize = 12.sp) },
-                        colors = FilterChipDefaults.filterChipColors(
-                            selectedContainerColor = emerald.copy(alpha = 0.25f),
-                            selectedLabelColor = Color.White,
-                            containerColor = cardBg,
-                            labelColor = Color(0xFFE2E8F0),
-                        ),
-                    )
-                }
-                items(availableEngines, key = { it.first.name }) { (engine, configured) ->
-                    FilterChip(
-                        selected = preferredEngine == engine,
-                        onClick = { onSelectPreferredEngine(engine) },
-                        leadingIcon = {
-                            Box(
-                                Modifier
-                                    .size(7.dp)
-                                    .clip(CircleShape)
-                                    .background(if (configured) emerald else Color(0xFF94A3B8)),
-                            )
-                        },
-                        label = { Text(engine.displayName, fontSize = 12.sp) },
-                        colors = FilterChipDefaults.filterChipColors(
-                            selectedContainerColor = emerald.copy(alpha = 0.25f),
-                            selectedLabelColor = Color.White,
-                            containerColor = cardBg,
-                            labelColor = if (configured) Color(0xFFE2E8F0) else Color(0xFF94A3B8),
-                        ),
-                    )
+            Box(modifier = Modifier.fillMaxWidth().clipToBounds().layout { m, c ->
+                val pl = m.measure(c.copy(minHeight = 0)); val col = headerCol.roundToInt().coerceIn(0, pl.height)
+                layout(pl.width, (pl.height - col).coerceAtLeast(0)) { pl.placeRelative(0, -col) }
+            }.onSizeChanged { headerH = it.height }) {
+                LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp), contentPadding = PaddingValues(horizontal = 2.dp)) {
+                    item { AiProviderPill("Auto", preferredEngine == null, null, emerald, cardBg, borderCol, Color.White) { onSelectPreferredEngine(null) } }
+                    items(availableEngines, key = { it.first.name }) { (engine, configured) ->
+                        AiProviderPill(engine.displayName, preferredEngine == engine, if (configured) emerald else Color(0xFF94A3B8), emerald, cardBg, borderCol, if (configured) Color(0xFFE2E8F0) else Color(0xFF94A3B8)) { onSelectPreferredEngine(engine) }
+                    }
                 }
             }
         }
 
-        if (messages.isNotEmpty()) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.End),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                ChatActionPill(Icons.Filled.ContentCopy, "Copy chat", cardBg, borderCol, Color.White) {
-                    copyAiText(context, formatConversation(messages), "Citigen AI chat")
-                }
-                ChatActionPill(Icons.Filled.BookmarkAdd, "Save chat", cardBg, borderCol, emerald) {
-                    val firstQ = messages.firstOrNull { it.isUser }?.text ?: "AI Conversation"
-                    noteDraft = Triple(firstQ.take(60), formatConversation(messages), activeEngineLabel)
-                }
-                ChatActionPill(Icons.Filled.DeleteOutline, "Clear", cardBg, borderCol, Color(0xFFE2E8F0)) {
-                    messages.clear()
-                }
-            }
-        }
-
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .clip(RoundedCornerShape(16.dp))
-                .background(cardBg)
-                .border(1.dp, emerald.copy(alpha = 0.35f), RoundedCornerShape(16.dp))
-                .padding(horizontal = 10.dp, vertical = 6.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            OutlinedTextField(
-                value = query,
-                onValueChange = { query = it },
-                placeholder = { Text("Ask a general question…", color = Color(0xFFE2E8F0), fontSize = 14.sp) },
-                singleLine = false,
-                maxLines = 4,
-                colors = OutlinedTextFieldDefaults.colors(
-                    focusedBorderColor = Color.Transparent,
-                    unfocusedBorderColor = Color.Transparent,
-                    focusedTextColor = Color.White,
-                    unfocusedTextColor = Color.White,
-                    cursorColor = emerald,
-                ),
-                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
-                keyboardActions = KeyboardActions(onSend = { submitQuestion() }),
-                modifier = Modifier.weight(1f),
-            )
-            VoiceMicButton(onTranscript = { spoken -> query = if (query.isBlank()) spoken else "$query $spoken" })
-            Box(
-                modifier = Modifier
-                    .size(42.dp)
-                    .clip(RoundedCornerShape(12.dp))
-                    .background(if (query.isNotBlank() && !isSending) emerald else emerald.copy(alpha = 0.30f))
-                    .clickable(enabled = query.isNotBlank() && !isSending) { submitQuestion() },
-                contentAlignment = Alignment.Center,
-            ) {
-                if (isSending) {
-                    CircularProgressIndicator(modifier = Modifier.size(20.dp), color = Color.White, strokeWidth = 2.dp)
-                } else {
-                    Icon(Icons.AutoMirrored.Filled.Send, contentDescription = "Send", tint = Color.White, modifier = Modifier.size(20.dp))
-                }
-            }
-        }
-
-        LazyColumn(
-            state = listState,
-            modifier = Modifier.weight(1f).fillMaxWidth(),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
-            contentPadding = PaddingValues(bottom = 12.dp),
-        ) {
+        LazyColumn(state = listState, modifier = Modifier.weight(1f).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp), contentPadding = PaddingValues(vertical = 2.dp)) {
             if (messages.isEmpty()) {
                 item {
-                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Text("Try asking:", color = Color(0xFFE2E8F0), style = MaterialTheme.typography.labelLarge)
-                        FlowRow(
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            verticalArrangement = Arrangement.spacedBy(8.dp),
-                        ) {
+                        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                             STARTER_PROMPTS.forEach { prompt ->
-                                Box(
-                                    modifier = Modifier
-                                        .clip(RoundedCornerShape(999.dp))
-                                        .background(cardBg)
-                                        .border(1.dp, borderCol, RoundedCornerShape(999.dp))
-                                        .clickable { submitQuestion(prompt) }
-                                        .padding(horizontal = 12.dp, vertical = 8.dp),
-                                ) {
+                                Box(modifier = Modifier.clip(RoundedCornerShape(999.dp)).background(cardBg).border(1.dp, borderCol, RoundedCornerShape(999.dp)).clickable { submitQuestion(prompt) }.padding(horizontal = 10.dp, vertical = 6.dp)) {
                                     Text(prompt, color = Color(0xFFE2E8F0), fontSize = 12.sp)
                                 }
                             }
@@ -301,57 +241,43 @@ fun StandaloneAiScreen(
                     }
                 }
             }
-
             itemsIndexed(items = messages, key = { _, m -> m.id }) { index, msg ->
                 val bubbleBg = if (msg.isUser) emerald.copy(alpha = 0.16f) else cardBg
                 val bubbleBorder = if (msg.isUser) emerald.copy(alpha = 0.40f) else borderCol
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(14.dp))
-                        .background(bubbleBg)
-                        .border(1.dp, bubbleBorder, RoundedCornerShape(14.dp))
-                        .padding(12.dp),
-                ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Text(
-                            text = if (msg.isUser) "You" else (msg.engineLabel ?: "AI Assistant"),
-                            color = if (msg.isUser) emerald else Color(0xFFE2E8F0),
-                            style = MaterialTheme.typography.labelSmall,
-                            fontWeight = FontWeight.Bold,
-                            modifier = Modifier.weight(1f),
-                        )
-                        IconButton(
-                            onClick = { copyAiText(context, msg.text, "Citigen AI message") },
-                            modifier = Modifier.size(30.dp),
-                        ) {
-                            Icon(Icons.Filled.ContentCopy, contentDescription = "Copy message", tint = Color(0xFFE2E8F0), modifier = Modifier.size(16.dp))
+                Column(modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(bubbleBg).border(1.dp, bubbleBorder, RoundedCornerShape(12.dp)).padding(10.dp)) {
+                    Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        Text(if (msg.isUser) "You" else (msg.engineLabel ?: "AI Assistant"), color = if (msg.isUser) emerald else Color(0xFFE2E8F0), style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                        IconButton(onClick = { copyAiText(context, msg.text, "Citigen AI message") }, modifier = Modifier.size(28.dp)) {
+                            Icon(Icons.Filled.ContentCopy, contentDescription = "Copy message", tint = Color(0xFFE2E8F0), modifier = Modifier.size(15.dp))
                         }
                         if (!msg.isUser) {
-                            IconButton(
-                                onClick = {
-                                    val prevQ = messages.getOrNull(index - 1)?.takeIf { it.isUser }?.text
-                                    val label = msg.engineLabel ?: activeEngineLabel
-                                    val body = if (prevQ != null) "Q: $prevQ\n\nA ($label):\n${msg.text}" else msg.text
-                                    val title = (prevQ ?: msg.text).take(60)
-                                    noteDraft = Triple(title, body, label)
-                                },
-                                modifier = Modifier.size(30.dp),
-                            ) {
-                                Icon(Icons.Filled.BookmarkAdd, contentDescription = "Save note", tint = emerald, modifier = Modifier.size(17.dp))
+                            IconButton(onClick = {
+                                val prevQ = messages.getOrNull(index - 1)?.takeIf { it.isUser }?.text
+                                val label = msg.engineLabel ?: activeEngineLabel
+                                noteDraft = Triple((prevQ ?: msg.text).take(60), if (prevQ != null) "Q: $prevQ
+
+A ($label):
+${msg.text}" else msg.text, label)
+                            }, modifier = Modifier.size(28.dp)) {
+                                Icon(Icons.Filled.BookmarkAdd, contentDescription = "Save note", tint = emerald, modifier = Modifier.size(16.dp))
                             }
                         }
                     }
-                    Spacer(Modifier.height(4.dp))
-                    SelectionContainer {
-                        Text(msg.text, color = Color.White, style = MaterialTheme.typography.bodyMedium)
+                    Spacer(Modifier.height(3.dp))
+                    SelectionContainer { Text(msg.text, color = Color.White, style = MaterialTheme.typography.bodyMedium) }
+                }
+            }
+            if (isSending) {
+                item(key = "thinking") {
+                    Row(modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(cardBg).border(1.dp, borderCol, RoundedCornerShape(12.dp)).padding(horizontal = 10.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        CircularProgressIndicator(modifier = Modifier.size(14.dp), color = emerald, strokeWidth = 2.dp)
+                        Text("Thinking…", color = Color(0xFFCBD5E1), style = MaterialTheme.typography.labelMedium)
                     }
                 }
             }
         }
+
+        AiComposerBar(query = query, onQueryChange = { query = it }, isSending = isSending, emerald = emerald, cardBg = cardBg, onSend = { submitQuestion() })
     }
 
     noteDraft?.let { (initialTitle, initialBody, engineLabel) ->
@@ -501,4 +427,58 @@ private fun shareAiText(context: Context, title: String, body: String) {
         putExtra(Intent.EXTRA_TEXT, body)
     }
     context.startActivity(Intent.createChooser(intent, "Share AI note"))
+}
+
+@Composable
+private fun AiProviderPill(
+    label: String, selected: Boolean, dotColor: Color?, accent: Color, cardBg: Color, borderCol: Color, textColor: Color, onClick: () -> Unit,
+) {
+    val shape = RoundedCornerShape(8.dp)
+    Surface(
+        shape = shape,
+        color = if (selected) accent.copy(alpha = 0.28f) else cardBg,
+        contentColor = if (selected) Color.White else textColor,
+        border = BorderStroke(1.dp, if (selected) accent else borderCol),
+        modifier = Modifier.heightIn(min = 28.dp).clip(shape).clickable(onClick = onClick),
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp), modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)) {
+            if (dotColor != null) Box(Modifier.size(6.dp).clip(CircleShape).background(dotColor))
+            Text(label, style = MaterialTheme.typography.labelSmall, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
+        }
+    }
+}
+
+@Composable
+private fun AiComposerBar(
+    query: String, onQueryChange: (String) -> Unit, isSending: Boolean, emerald: Color, cardBg: Color, onSend: () -> Unit,
+) {
+    Row(
+        modifier = Modifier.fillMaxWidth().heightIn(min = 42.dp).clip(RoundedCornerShape(14.dp))
+            .background(cardBg).border(1.dp, emerald.copy(alpha = 0.45f), RoundedCornerShape(14.dp))
+            .padding(start = 12.dp, end = 6.dp, top = 4.dp, bottom = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        Box(modifier = Modifier.weight(1f).padding(vertical = 4.dp), contentAlignment = Alignment.CenterStart) {
+            if (query.isEmpty()) Text("Ask a question…", color = Color(0xFFCBD5E1), style = MaterialTheme.typography.bodyMedium, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
+            BasicTextField(
+                value = query, onValueChange = onQueryChange, singleLine = false, maxLines = 4,
+                textStyle = MaterialTheme.typography.bodyMedium.copy(color = Color.White),
+                cursorBrush = SolidColor(emerald),
+                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
+                keyboardActions = KeyboardActions(onSend = { onSend() }),
+                modifier = Modifier.fillMaxWidth(),
+            )
+        }
+        VoiceMicButton(onTranscript = { spoken -> onQueryChange(if (query.isBlank()) spoken else "$query $spoken") })
+        Box(
+            modifier = Modifier.size(36.dp).clip(RoundedCornerShape(10.dp))
+                .background(if (query.isNotBlank() && !isSending) emerald else emerald.copy(alpha = 0.30f))
+                .clickable(enabled = query.isNotBlank() && !isSending, onClick = onSend),
+            contentAlignment = Alignment.Center,
+        ) {
+            if (isSending) CircularProgressIndicator(modifier = Modifier.size(17.dp), color = Color.White, strokeWidth = 2.dp)
+            else Icon(Icons.AutoMirrored.Filled.Send, contentDescription = "Send", tint = Color.White, modifier = Modifier.size(18.dp))
+        }
+    }
 }
