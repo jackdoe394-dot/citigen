@@ -142,7 +142,7 @@ fun AddNewspaperDialog(
         url: String,
         sourceKind: NewsSourceKind,
         selectors: NewsSelectors,
-        (Result<FeedProbeResult>) -> Unit,
+        onResult: (Result<FeedProbeResult>) -> Unit,
     ) -> Unit,
     onAddNewspaper: (
         name: String,
