@@ -281,6 +281,8 @@ class LibraryRepository(
 
     suspend fun getBook(id: String): Book? = withContext(Dispatchers.IO) { dao.getBook(id) }
 
+    suspend fun upsertBook(book: Book) = withContext(Dispatchers.IO) { dao.upsert(book) }
+
     /** Title and author offered in the web-summary confirmation dialog. */
     suspend fun bookIdentity(id: String): BookIdentity? = withContext(Dispatchers.IO) {
         val book = dao.getBook(id) ?: return@withContext null

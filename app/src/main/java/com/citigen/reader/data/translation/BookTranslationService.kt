@@ -37,7 +37,7 @@ class BookTranslationService(
 ) {
 
     sealed interface Outcome {
-        data class Completed(val title: String) : Outcome
+        data class Completed(val title: String, val outputPath: String? = null) : Outcome
         data object OutOfTokens : Outcome
         data object RetryableError : Outcome
         data object Stopped : Outcome
@@ -203,7 +203,7 @@ class BookTranslationService(
                 "Saved to your library."
             }
             jobs.complete(jobId, saved.filePath, saved.id, note)
-            Outcome.Completed(saved.title)
+            Outcome.Completed(saved.title, saved.filePath)
         } catch (cancelled: CancellationException) {
             withContext(NonCancellable) {
                 val current = jobs.get(jobId)

@@ -1401,19 +1401,18 @@ class EpubReaderActivity : FragmentActivity(), EpubNavigatorFragment.Listener {
                                     val book = (resolvedBookId?.let { id -> allBooks.firstOrNull { it.id == id } })
                                         ?: allBooks.firstOrNull { it.filePath == currentPath }
                                         ?: allBooks.firstOrNull { File(it.filePath).name == File(currentPath).name }
-                                        ?: run {
-                                            val newBook = com.citigen.reader.data.model.Book(
-                                                id = resolvedBookId ?: java.util.UUID.randomUUID().toString(),
-                                                title = aiBookTitle.value.ifBlank { File(currentPath).nameWithoutExtension },
-                                                author = aiBookAuthor.value,
-                                                filePath = currentPath,
-                                                format = BookFormat.EPUB,
-                                                fileSize = File(currentPath).length(),
-                                                dateAdded = System.currentTimeMillis()
-                                            )
-                                            app.libraryRepository.upsertBook(newBook)
-                                            newBook
-                                        }
+                                        ?: app.libraryRepository.importDownloadedFile(
+                                            File(currentPath),
+                                            File(currentPath).name
+                                        ).getOrNull()
+                                    if (book == null) {
+                                        Toast.makeText(
+                                            this@EpubReaderActivity,
+                                            tr("Please import this book into your library shelf first."),
+                                            Toast.LENGTH_LONG,
+                                        ).show()
+                                        return@launch
+                                    }
                                     val job = runCatching {
                                         app.translationJobRepository.create(
                                             book = book,
@@ -2150,19 +2149,18 @@ class EpubReaderActivity : FragmentActivity(), EpubNavigatorFragment.Listener {
                     val book = (resolvedBookId?.let { id -> allBooks.firstOrNull { it.id == id } })
                         ?: allBooks.firstOrNull { it.filePath == currentPath }
                         ?: allBooks.firstOrNull { File(it.filePath).name == File(currentPath).name }
-                        ?: run {
-                            val newBook = com.citigen.reader.data.model.Book(
-                                id = resolvedBookId ?: java.util.UUID.randomUUID().toString(),
-                                title = aiBookTitle.value.ifBlank { File(currentPath).nameWithoutExtension },
-                                author = aiBookAuthor.value,
-                                filePath = currentPath,
-                                format = BookFormat.EPUB,
-                                fileSize = File(currentPath).length(),
-                                dateAdded = System.currentTimeMillis()
-                            )
-                            app.libraryRepository.upsertBook(newBook)
-                            newBook
-                        }
+                        ?: app.libraryRepository.importDownloadedFile(
+                            File(currentPath),
+                            File(currentPath).name
+                        ).getOrNull()
+                    if (book == null) {
+                        Toast.makeText(
+                            this@EpubReaderActivity,
+                            tr("Please import this book into your library shelf first."),
+                            Toast.LENGTH_LONG,
+                        ).show()
+                        return@launch
+                    }
                     val job = runCatching {
                         app.translationJobRepository.create(
                             book = book,
