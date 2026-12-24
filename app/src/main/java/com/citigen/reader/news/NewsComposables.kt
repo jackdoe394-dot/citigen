@@ -1662,7 +1662,8 @@ fun NewspaperArticleReaderScreen(
                     moduleUsed = translationModuleUsed,
                     attempts = translationAttempts,
                     translationSettings = run {
-                        val u = mergeRoutingConfig(settings.ai, settings.translation, null)
+                        val appCtx = LocalContext.current.applicationContext as CitigenApp
+                        val u = mergeRoutingConfig(settings.ai, settings.translation, appCtx.aiSettingsStore.currentConfig())
                         settings.translation.copy(
                             geminiKey = u.geminiApiKey.ifBlank { settings.translation.geminiKey },
                             groqKey = u.groqApiKey.ifBlank { settings.translation.groqKey },

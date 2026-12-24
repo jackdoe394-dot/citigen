@@ -700,7 +700,10 @@ class TranslationModuleRouter(
         for (module in ordered) {
             val p = moduleFor(module, settings)
             val tgt = TranslationLanguages.targetPrompt(targetLanguageName.ifBlank { targetCode })
-            val res = try { p.translate(text, sourceCode, tgt) } catch (ce: CancellationException) { throw ce } catch (t: Throwable) { Result.failure(t) }
+            val res = try {
+                val actualTarget = if (module == TranslationModule.MY_MEMORY) targetCode else tgt
+                p.translate(text, sourceCode, actualTarget)
+            } catch (ce: CancellationException) { throw ce } catch (t: Throwable) { Result.failure(t) }
             res.fold(
                 onSuccess = { o -> return Result.success(TranslationOutput(o.text, o.providerModule ?: module, attempts, o.providerLabel)) },
                 onFailure = { e -> lastError = e; attempts += "${p.label}: ${e.message ?: "failed"}"; logTranslationFailure(p.label, e) },
