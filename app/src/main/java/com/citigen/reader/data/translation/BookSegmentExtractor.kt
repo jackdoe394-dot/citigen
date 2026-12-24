@@ -90,8 +90,11 @@ object BookSegmentExtractor {
     private suspend fun pagedSegments(document: ReaderDocument): List<BookSegment> {
         val segments = mutableListOf<BookSegment>()
         for (page in 0 until document.pageCount) {
-            val text = runCatching { TextExtractor.extractSearchText(document, page) }
+            var text = runCatching { TextExtractor.extractSearchText(document, page) }
                 .getOrDefault("")
+            if (text.isBlank()) {
+                text = runCatching { TextExtractor.ensureOcrText(document, page) }.getOrDefault("")
+            }
             if (text.isBlank()) continue
             val title = "Page ${page + 1}"
             var blockIndex = 0

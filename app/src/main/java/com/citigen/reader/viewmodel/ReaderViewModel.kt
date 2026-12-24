@@ -340,9 +340,8 @@ class ReaderViewModel(
                     ?.let { page to it }
             }
             val combined = buildString {
-                append(exportTitle).append('\n')
-                pages.forEach { (page, text) ->
-                    append("\n\n--- Page ${page + 1} ---\n\n").append(text)
+                pages.forEach { (_, text) ->
+                    append(text).append("\n\n")
                 }
             }.trim()
 
