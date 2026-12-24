@@ -325,8 +325,8 @@ class BookTranslationService(
         for (segment in batch) {
             val result = module.translate(
                 text = segment.text,
-                sourceLang = sourceLanguageCode.ifBlank { "auto" },
-                targetLang = targetLanguageCode,
+                sourceLang = TranslationLanguages.resolve(sourceLanguageCode.ifBlank { "auto" }),
+                targetLang = TranslationLanguages.resolve(targetLanguageCode),
             )
             if (result.isFailure) {
                 val error = result.exceptionOrNull() ?: IllegalStateException("MyMemory failed.")
@@ -358,12 +358,18 @@ class BookTranslationService(
         val payload = batch.mapIndexed { index, segment ->
             "[[${index + 1}]]\n${segment.text.replace("[[", "[ [")}"
         }.joinToString("\n\n")
+        val resolvedTarget = TranslationLanguages.targetPrompt(targetLanguageName.ifBlank { targetLanguageCode })
+        val resolvedSource = if (sourceLanguageName.isNotBlank()) {
+            TranslationLanguages.label(TranslationLanguages.resolve(sourceLanguageName))
+        } else {
+            ""
+        }
         val system = buildString {
             appendLine("You are a precise literary translator.")
-            if (sourceLanguageName.isNotBlank()) {
-                appendLine("The source text is in $sourceLanguageName.")
+            if (resolvedSource.isNotBlank()) {
+                appendLine("The source text is in $resolvedSource.")
             }
-            appendLine("Translate every numbered segment into $targetLanguageName ($targetLanguageCode).")
+            appendLine("Translate every numbered segment into $resolvedTarget.")
             appendLine("RULES:")
             appendLine("1. Keep each [[n]] marker exactly as written, at the start of its segment.")
             appendLine("2. Never merge, split, reorder or omit segments.")
