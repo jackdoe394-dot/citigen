@@ -34,15 +34,28 @@ class TranslationJobWorker(
 
         try {
             setForeground(
-                androidx.work.ForegroundInfo(
-                    jobId.hashCode(),
-                    androidx.core.app.NotificationCompat.Builder(applicationContext, "download")
-                        .setContentTitle("Translating ${job.bookTitle}")
-                        .setContentText("Preparing the book…")
-                        .setSmallIcon(android.R.drawable.ic_menu_upload)
-                        .setOngoing(true)
-                        .build()
-                )
+                if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.Q) {
+                    androidx.work.ForegroundInfo(
+                        jobId.hashCode(),
+                        androidx.core.app.NotificationCompat.Builder(applicationContext, "download")
+                            .setContentTitle("Translating ${job.bookTitle}")
+                            .setContentText("Preparing the book…")
+                            .setSmallIcon(android.R.drawable.ic_menu_upload)
+                            .setOngoing(true)
+                            .build(),
+                        android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC
+                    )
+                } else {
+                    androidx.work.ForegroundInfo(
+                        jobId.hashCode(),
+                        androidx.core.app.NotificationCompat.Builder(applicationContext, "download")
+                            .setContentTitle("Translating ${job.bookTitle}")
+                            .setContentText("Preparing the book…")
+                            .setSmallIcon(android.R.drawable.ic_menu_upload)
+                            .setOngoing(true)
+                            .build()
+                    )
+                }
             )
         } catch (_: Exception) {}
 
