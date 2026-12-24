@@ -1396,8 +1396,18 @@ class EpubReaderActivity : FragmentActivity(), EpubNavigatorFragment.Listener {
                             onTranslateWholeBook = viewModel::translateWholeBook,
                             onStartEpubTranslation = { options ->
                                 lifecycleScope.launch {
-                                    app.libraryRepository.getBook(bookId)?.let { book ->
-                                        val job = app.translationJobRepository.create(
+                                    val book = app.libraryRepository.getBook(bookId)
+                                        ?: app.libraryRepository.allBooks().firstOrNull { it.filePath == currentPath }
+                                    if (book == null) {
+                                        Toast.makeText(
+                                            this@EpubReaderActivity,
+                                            tr("Please import this book into your library shelf first."),
+                                            Toast.LENGTH_LONG,
+                                        ).show()
+                                        return@launch
+                                    }
+                                    val job = runCatching {
+                                        app.translationJobRepository.create(
                                             book = book,
                                             mode = options.mode,
                                             targetLanguageCode = options.targetLanguageCode,
@@ -1407,14 +1417,21 @@ class EpubReaderActivity : FragmentActivity(), EpubNavigatorFragment.Listener {
                                             engineOverride = options.engineOverride,
                                             batchScale = options.batchScale,
                                         )
-                                        enqueueTranslationJob(this@EpubReaderActivity, job.id)
-                                        closeDrawer(GravityCompat.END)
+                                    }.getOrElse { err ->
                                         Toast.makeText(
                                             this@EpubReaderActivity,
-                                            tr("Translation started. Track it in Settings → Translation progress."),
+                                            tr("Failed to create translation job: ${err.message ?: "Unknown error"}"),
                                             Toast.LENGTH_LONG,
                                         ).show()
+                                        return@launch
                                     }
+                                    enqueueTranslationJob(this@EpubReaderActivity, job.id)
+                                    closeDrawer(GravityCompat.END)
+                                    Toast.makeText(
+                                        this@EpubReaderActivity,
+                                        tr("Translation started. Track it in Settings → Translation progress."),
+                                        Toast.LENGTH_LONG,
+                                    ).show()
                                 }
                             },
                             onExportWholeBook = viewModel::exportWholeBookText,
@@ -2125,8 +2142,18 @@ class EpubReaderActivity : FragmentActivity(), EpubNavigatorFragment.Listener {
                     return@setPositiveButton
                 }
                 lifecycleScope.launch {
-                    app.libraryRepository.getBook(targetBookId)?.let { book ->
-                        val job = app.translationJobRepository.create(
+                    val book = app.libraryRepository.getBook(targetBookId)
+                        ?: app.libraryRepository.allBooks().firstOrNull { it.filePath == currentPath }
+                    if (book == null) {
+                        Toast.makeText(
+                            this@EpubReaderActivity,
+                            tr("Please import this book into your library shelf first."),
+                            Toast.LENGTH_LONG,
+                        ).show()
+                        return@launch
+                    }
+                    val job = runCatching {
+                        app.translationJobRepository.create(
                             book = book,
                             mode = com.citigen.reader.data.model.TranslationJob.MODE_BILINGUAL,
                             targetLanguageCode = dstLang.code,
@@ -2136,13 +2163,20 @@ class EpubReaderActivity : FragmentActivity(), EpubNavigatorFragment.Listener {
                             engineOverride = "",
                             batchScale = 1f,
                         )
-                        enqueueTranslationJob(this@EpubReaderActivity, job.id)
+                    }.getOrElse { err ->
                         Toast.makeText(
                             this@EpubReaderActivity,
-                            tr("Translation started. Track it in Settings → Translation progress."),
+                            tr("Failed to create translation job: ${err.message ?: "Unknown error"}"),
                             Toast.LENGTH_LONG,
                         ).show()
+                        return@launch
                     }
+                    enqueueTranslationJob(this@EpubReaderActivity, job.id)
+                    Toast.makeText(
+                        this@EpubReaderActivity,
+                        tr("Translation started. Track it in Settings → Translation progress."),
+                        Toast.LENGTH_LONG,
+                    ).show()
                 }
             }
             .show()
