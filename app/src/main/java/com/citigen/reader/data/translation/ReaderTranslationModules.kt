@@ -701,7 +701,7 @@ class TranslationModuleRouter(
         val attempts = mutableListOf<String>(); var lastError: Throwable? = null
         for (module in ordered) {
             val p = moduleFor(module, settings)
-            val tgt = if (module == TranslationModule.GEMINI) targetLanguageName else targetCode
+            val tgt = TranslationLanguages.targetPrompt(targetLanguageName.ifBlank { targetCode })
             val res = try { p.translate(text, sourceCode, tgt) } catch (ce: CancellationException) { throw ce } catch (t: Throwable) { Result.failure(t) }
             res.fold(
                 onSuccess = { o -> return Result.success(TranslationOutput(o.text, o.providerModule ?: module, attempts, o.providerLabel)) },
