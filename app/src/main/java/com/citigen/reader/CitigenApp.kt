@@ -56,6 +56,7 @@ import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import java.io.File
 import java.util.concurrent.atomic.AtomicBoolean
@@ -277,7 +278,7 @@ class CitigenApp : Application(), ImageLoaderFactory {
         appIoScope.launch {
             delay(1_000L)
             runCatching {
-                val activeJobs = translationJobRepository.allJobsList().filter {
+                val activeJobs = translationJobRepository.jobs.first().filter {
                     it.status == com.citigen.reader.data.model.TranslationJob.STATUS_RUNNING ||
                     it.status == com.citigen.reader.data.model.TranslationJob.STATUS_QUEUED
                 }
