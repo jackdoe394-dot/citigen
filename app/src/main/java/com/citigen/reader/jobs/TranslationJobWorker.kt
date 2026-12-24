@@ -95,7 +95,7 @@ class TranslationJobWorker(
         val notification = androidx.core.app.NotificationCompat.Builder(applicationContext, "download")
             .setContentTitle(title)
             .setContentText(text)
-            .setSmallIcon(com.citigen.reader.R.mipmap.ic_launcher)
+            .setSmallIcon(android.R.drawable.stat_sys_download)
             .setOngoing(true)
             .build()
 

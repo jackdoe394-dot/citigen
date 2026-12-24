@@ -40,9 +40,11 @@ private fun notification(
     openBookId: String? = null,
 ): NotificationCompat.Builder {
     val manager = context.getSystemService(NotificationManager::class.java)
-    manager?.createNotificationChannel(
-        NotificationChannel(CHANNEL_ID, CHANNEL_NAME, NotificationManager.IMPORTANCE_LOW),
-    )
+    if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O) {
+        manager?.createNotificationChannel(
+            NotificationChannel(CHANNEL_ID, CHANNEL_NAME, NotificationManager.IMPORTANCE_LOW),
+        )
+    }
     val intent = Intent(context, MainActivity::class.java).apply {
         flags = Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP
         if (!openBookId.isNullOrBlank()) {
@@ -61,13 +63,20 @@ private fun notification(
 }
 
 internal suspend fun CoroutineWorker.showProgress(title: String, text: String) {
-    setForegroundAsync(
+    val notificationId = (id.hashCode() and 0x7fffffff).coerceAtLeast(1)
+    val foregroundInfo = if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.Q) {
         ForegroundInfo(
-            id.hashCode(),
+            notificationId,
             notification(applicationContext, title, text, ongoing = true).build(),
             ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC,
-        ),
-    )
+        )
+    } else {
+        ForegroundInfo(
+            notificationId,
+            notification(applicationContext, title, text, ongoing = true).build(),
+        )
+    }
+    setForegroundAsync(foregroundInfo)
 }
 
 internal fun showCompletion(
