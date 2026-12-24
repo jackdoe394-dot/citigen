@@ -641,13 +641,13 @@ class TranslationModuleRouter(
         val c = unifiedConfig(s)
         val ai = s.ai
         return listOfNotNull(
-            TranslationModule.NVIDIA_NIM.takeIf { c.nvidiaApiKey.isNotBlank() },
             TranslationModule.GEMINI.takeIf { c.geminiApiKey.isNotBlank() },
+            TranslationModule.OPENROUTER.takeIf { c.openRouterApiKey.isNotBlank() },
+            TranslationModule.MY_MEMORY,
             TranslationModule.CLOUDFLARE_WORKERS_AI.takeIf { c.cloudflareAccountId.isNotBlank() && c.cloudflareApiToken.isNotBlank() },
             TranslationModule.GROQ.takeIf { c.groqApiKey.isNotBlank() },
-            TranslationModule.OPENROUTER.takeIf { c.openRouterApiKey.isNotBlank() },
+            TranslationModule.NVIDIA_NIM.takeIf { c.nvidiaApiKey.isNotBlank() },
             TranslationModule.KILO_FREE.takeIf { c.kiloFallbackEnabled },
-            TranslationModule.MY_MEMORY,
             TranslationModule.LOCAL_AI.takeIf { ai.enabled && ai.provider == AiProvider.TINY_MODEL && ai.localModelPath.isNotBlank() },
         )
     }
