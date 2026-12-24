@@ -9,7 +9,7 @@ import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import com.citigen.reader.CitigenApp
 import com.citigen.reader.data.model.TranslationJob
-import com.citigen.reader.data.repository.AiProviderRouter
+import com.citigen.reader.data.repository.mergeRoutingConfig
 import com.citigen.reader.data.translation.BookTranslationService
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -40,7 +40,7 @@ class TranslationJobWorker(
             jobs = app.translationJobRepository,
             configProvider = {
                 val cur = app.settingsRepository.settings.value
-                AiProviderRouter.mergeRoutingConfig(cur.ai, cur.translation, app.aiSettingsStore.currentConfig())
+                mergeRoutingConfig(cur.ai, cur.translation, app.aiSettingsStore.currentConfig())
             },
             translationModuleProvider = {
                 app.settingsRepository.settings.value.translation.module
