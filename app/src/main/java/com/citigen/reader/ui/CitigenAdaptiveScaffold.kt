@@ -242,10 +242,9 @@ fun CitigenAdaptiveScaffold(
     fun navigateToTab(tab: BottomNavTab) {
         navController.navigate(tab.navRoute) {
             popUpTo(navController.graph.findStartDestination().id) {
-                saveState = true
+                inclusive = false
             }
             launchSingleTop = true
-            restoreState = true
         }
     }
 
