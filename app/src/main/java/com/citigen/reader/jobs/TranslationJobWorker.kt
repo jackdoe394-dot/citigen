@@ -33,10 +33,20 @@ class TranslationJobWorker(
         if (job.status == TranslationJob.STATUS_CANCELLED) return@withContext Result.failure()
 
         try {
+            if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O) {
+                val channel = android.app.NotificationChannel(
+                    "download",
+                    "Downloads & Translations",
+                    android.app.NotificationManager.IMPORTANCE_LOW
+                )
+                val notificationManager = applicationContext.getSystemService(Context.NOTIFICATION_SERVICE) as? android.app.NotificationManager
+                notificationManager?.createNotificationChannel(channel)
+            }
+            val notificationId = (jobId.hashCode() and 0x7fffffff).coerceAtLeast(1)
             setForeground(
                 if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.Q) {
                     androidx.work.ForegroundInfo(
-                        jobId.hashCode(),
+                        notificationId,
                         androidx.core.app.NotificationCompat.Builder(applicationContext, "download")
                             .setContentTitle("Translating ${job.bookTitle}")
                             .setContentText("Preparing the book…")
@@ -47,7 +57,7 @@ class TranslationJobWorker(
                     )
                 } else {
                     androidx.work.ForegroundInfo(
-                        jobId.hashCode(),
+                        notificationId,
                         androidx.core.app.NotificationCompat.Builder(applicationContext, "download")
                             .setContentTitle("Translating ${job.bookTitle}")
                             .setContentText("Preparing the book…")
