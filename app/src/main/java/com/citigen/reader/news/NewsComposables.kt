@@ -1064,9 +1064,7 @@ fun NewspapersSearchScreen(
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(6.dp),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .horizontalScroll(rememberScrollState()),
+                        modifier = Modifier.fillMaxWidth(),
                     ) {
                         NewsCompactFilterBar(
                             engine = state.engine,
