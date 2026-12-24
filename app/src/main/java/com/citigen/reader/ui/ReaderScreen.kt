@@ -1,5 +1,7 @@
 package com.citigen.reader.ui
 
+import com.citigen.reader.data.repository.mergeRoutingConfig
+
 import android.app.Activity
 import android.content.Context
 import android.content.res.Configuration
@@ -445,9 +447,19 @@ private fun ReaderScreenContent(
             perBookTargetLanguage = langs.targetLanguage
         }
     }
+    val unifiedTranslationRouting = remember(state.settings.ai, state.settings.translation) {
+        val app = readerContext.applicationContext as CitigenApp
+        mergeRoutingConfig(state.settings.ai, state.settings.translation, app.aiSettingsStore.currentConfig())
+    }
     val sideBySideTranslationSettings = state.settings.translation.copy(
         sourceLanguage = perBookSourceLanguage ?: state.settings.translation.sourceLanguage,
         targetLanguage = perBookTargetLanguage ?: state.settings.translation.targetLanguage,
+        geminiApiKey = unifiedTranslationRouting.geminiApiKey.ifBlank { state.settings.translation.geminiApiKey },
+        openRouterApiKey = unifiedTranslationRouting.openRouterApiKey.ifBlank { state.settings.translation.openRouterApiKey },
+        groqApiKey = unifiedTranslationRouting.groqApiKey.ifBlank { state.settings.translation.groqApiKey },
+        cloudflareAccountId = unifiedTranslationRouting.cloudflareAccountId.ifBlank { state.settings.translation.cloudflareAccountId },
+        cloudflareApiToken = unifiedTranslationRouting.cloudflareApiToken.ifBlank { state.settings.translation.cloudflareApiToken },
+        nvidiaApiKey = unifiedTranslationRouting.nvidiaApiKey.ifBlank { state.settings.translation.nvidiaApiKey },
     )
 
     fun translationTargetLabel(): String {
