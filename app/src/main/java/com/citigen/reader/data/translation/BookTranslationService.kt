@@ -39,6 +39,7 @@ class BookTranslationService(
     sealed interface Outcome {
         data class Completed(val title: String) : Outcome
         data object OutOfTokens : Outcome
+        data object RetryableError : Outcome
         data object Stopped : Outcome
         data class Failed(val message: String) : Outcome
     }
@@ -146,12 +147,21 @@ class BookTranslationService(
                         jobs.setStatus(
                             jobId,
                             TranslationJob.STATUS_OUT_OF_TOKENS,
-                            "Out of tokens. Continue when your provider has quota again.",
+                            "Out of tokens / rate limited. Retrying automatically or continue later.",
                         )
-                        return Outcome.OutOfTokens
+                        return Outcome.RetryableError
                     }
                     is BatchOutcome.Error -> {
-                        return fail(jobId, result.message)
+                        val msg = result.message
+                        if (isNetworkOrTemporaryError(msg)) {
+                            jobs.setStatus(
+                                jobId,
+                                TranslationJob.STATUS_RUNNING,
+                                "Temporary network issue. Retrying…",
+                            )
+                            return Outcome.RetryableError
+                        }
+                        return fail(jobId, msg)
                     }
                 }
                 if (index < batches.lastIndex && interBatchDelay > 0L) delay(interBatchDelay)

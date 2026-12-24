@@ -84,10 +84,15 @@ class TranslationJobWorker(
 fun enqueueTranslationJob(context: Context, jobId: String) {
     val request = OneTimeWorkRequestBuilder<TranslationJobWorker>()
         .setInputData(Data.Builder().putString(TranslationJobWorker.KEY_JOB_ID, jobId).build())
+        .setBackoffCriteria(
+            androidx.work.BackoffPolicy.EXPONENTIAL,
+            androidx.work.WorkRequest.MIN_BACKOFF_MILLIS,
+            java.util.concurrent.TimeUnit.MILLISECONDS
+        )
         .build()
     WorkManager.getInstance(context).enqueueUniqueWork(
         TranslationJobWorker.uniqueName(jobId),
-        ExistingWorkPolicy.REPLACE,
+        ExistingWorkPolicy.KEEP,
         request,
     )
 }

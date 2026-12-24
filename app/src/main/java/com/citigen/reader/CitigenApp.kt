@@ -276,7 +276,15 @@ class CitigenApp : Application(), ImageLoaderFactory {
 
         appIoScope.launch {
             delay(1_000L)
-            runCatching { translationJobRepository.resetRunning() }
+            runCatching {
+                val activeJobs = translationJobRepository.allJobs().filter {
+                    it.status == com.citigen.reader.data.model.TranslationJob.STATUS_RUNNING ||
+                    it.status == com.citigen.reader.data.model.TranslationJob.STATUS_QUEUED
+                }
+                for (job in activeJobs) {
+                    com.citigen.reader.jobs.enqueueTranslationJob(this@CitigenApp, job.id)
+                }
+            }
             runCatching { NewsRefreshScheduler.schedule(this@CitigenApp) }
             runCatching { CoverAutoFetchWorker.schedule(this@CitigenApp) }
         }
