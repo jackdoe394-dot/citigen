@@ -1,5 +1,7 @@
 package com.citigen.reader.news
 
+import com.citigen.reader.data.repository.mergeRoutingConfig
+
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.compose.foundation.layout.heightIn
@@ -1659,7 +1661,15 @@ fun NewspaperArticleReaderScreen(
                     onTranslate = { triggerTranslation() },
                     moduleUsed = translationModuleUsed,
                     attempts = translationAttempts,
-                    translationSettings = settings.translation,
+                    translationSettings = run {
+                        val u = mergeRoutingConfig(settings.ai, settings.translation, null)
+                        settings.translation.copy(
+                            geminiKey = u.geminiApiKey.ifBlank { settings.translation.geminiKey },
+                            groqKey = u.groqApiKey.ifBlank { settings.translation.groqKey },
+                            cloudflareAccountId = u.cloudflareAccountId.ifBlank { settings.translation.cloudflareAccountId },
+                            cloudflareToken = u.cloudflareApiToken.ifBlank { settings.translation.cloudflareToken },
+                        )
+                    },
                     onTranslationSettings = { transform: (com.citigen.reader.data.repository.TranslationSettings) -> com.citigen.reader.data.repository.TranslationSettings ->
                         settingsRepository.updateTranslation(transform)
                     },

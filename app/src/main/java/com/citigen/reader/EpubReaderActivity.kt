@@ -1,5 +1,7 @@
 package com.citigen.reader
 
+import com.citigen.reader.data.repository.mergeRoutingConfig
+
 import android.app.AlertDialog
 import android.content.res.Configuration
 import android.graphics.Bitmap
@@ -1012,7 +1014,15 @@ class EpubReaderActivity : FragmentActivity(), EpubNavigatorFragment.Listener {
                         pageCount = totalPages,
                         onPageChange = { target -> navigateTranslationPage(target - (translationPageState.value - 1)) },
                         onTranslate = { refreshEpubTranslation() },
-                        translationSettings = settings.translation,
+                        translationSettings = run {
+                            val u = mergeRoutingConfig(settings.ai, settings.translation, app.aiSettingsStore.currentConfig())
+                            settings.translation.copy(
+                                geminiKey = u.geminiApiKey.ifBlank { settings.translation.geminiKey },
+                                groqKey = u.groqApiKey.ifBlank { settings.translation.groqKey },
+                                cloudflareAccountId = u.cloudflareAccountId.ifBlank { settings.translation.cloudflareAccountId },
+                                cloudflareToken = u.cloudflareApiToken.ifBlank { settings.translation.cloudflareToken },
+                            )
+                        },
                         onTranslationSettings = { transform ->
                             app.settingsRepository.updateTranslation(transform)
                         },

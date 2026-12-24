@@ -454,12 +454,10 @@ private fun ReaderScreenContent(
     val sideBySideTranslationSettings = state.settings.translation.copy(
         sourceLanguage = perBookSourceLanguage ?: state.settings.translation.sourceLanguage,
         targetLanguage = perBookTargetLanguage ?: state.settings.translation.targetLanguage,
-        geminiApiKey = unifiedTranslationRouting.geminiApiKey.ifBlank { state.settings.translation.geminiApiKey },
-        openRouterApiKey = unifiedTranslationRouting.openRouterApiKey.ifBlank { state.settings.translation.openRouterApiKey },
-        groqApiKey = unifiedTranslationRouting.groqApiKey.ifBlank { state.settings.translation.groqApiKey },
+        geminiKey = unifiedTranslationRouting.geminiApiKey.ifBlank { state.settings.translation.geminiKey },
+        groqKey = unifiedTranslationRouting.groqApiKey.ifBlank { state.settings.translation.groqKey },
         cloudflareAccountId = unifiedTranslationRouting.cloudflareAccountId.ifBlank { state.settings.translation.cloudflareAccountId },
-        cloudflareApiToken = unifiedTranslationRouting.cloudflareApiToken.ifBlank { state.settings.translation.cloudflareApiToken },
-        nvidiaApiKey = unifiedTranslationRouting.nvidiaApiKey.ifBlank { state.settings.translation.nvidiaApiKey },
+        cloudflareToken = unifiedTranslationRouting.cloudflareApiToken.ifBlank { state.settings.translation.cloudflareToken },
     )
 
     fun translationTargetLabel(): String {
@@ -609,12 +607,12 @@ private fun ReaderScreenContent(
     // menu, the page slider and the page counter remain visible.
     val minimalReaderBars = isPdfOrDjvu
     val wholeTranslationReady = when (state.settings.translation.module) {
-        TranslationModule.GEMINI -> state.settings.translation.geminiKey.isNotBlank() ||
+        TranslationModule.GEMINI -> unifiedTranslationRouting.geminiApiKey.isNotBlank() ||
             state.settings.ai.apiKey.isNotBlank()
-        TranslationModule.GROQ -> state.settings.translation.groqKey.isNotBlank()
+        TranslationModule.GROQ -> unifiedTranslationRouting.groqApiKey.isNotBlank()
         TranslationModule.CLOUDFLARE_WORKERS_AI ->
-            state.settings.translation.cloudflareAccountId.isNotBlank() &&
-                state.settings.translation.cloudflareToken.isNotBlank()
+            unifiedTranslationRouting.cloudflareAccountId.isNotBlank() &&
+                unifiedTranslationRouting.cloudflareApiToken.isNotBlank()
         TranslationModule.LOCAL_AI -> state.settings.ai.provider == AiProvider.TINY_MODEL &&
             state.settings.ai.localModelPath.isNotBlank()
         // OpenRouter's key lives in the AI Reading Companion card; the job
