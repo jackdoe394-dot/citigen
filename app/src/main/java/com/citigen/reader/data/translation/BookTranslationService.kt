@@ -407,6 +407,15 @@ class BookTranslationService(
         return result
     }
 
+    private fun isNetworkOrTemporaryError(message: String): Boolean {
+        val m = message.lowercase()
+        val hints = listOf(
+            "connect", "timeout", "timed out", "reset", "closed", "network",
+            "unreachable", "host", "dns", "502", "503", "504", "temporary", "overloaded",
+        )
+        return hints.any { m.contains(it) }
+    }
+
     private fun isQuotaError(error: Throwable): Boolean {
         val message = (error.message ?: "").lowercase()
         val hints = listOf(

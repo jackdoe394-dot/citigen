@@ -277,7 +277,7 @@ class CitigenApp : Application(), ImageLoaderFactory {
         appIoScope.launch {
             delay(1_000L)
             runCatching {
-                val activeJobs = translationJobRepository.allJobs().filter {
+                val activeJobs = translationJobRepository.allJobsList().filter {
                     it.status == com.citigen.reader.data.model.TranslationJob.STATUS_RUNNING ||
                     it.status == com.citigen.reader.data.model.TranslationJob.STATUS_QUEUED
                 }

@@ -32,7 +32,19 @@ class TranslationJobWorker(
         val job = app.translationJobRepository.get(jobId) ?: return@withContext Result.failure()
         if (job.status == TranslationJob.STATUS_CANCELLED) return@withContext Result.failure()
 
-        showProgress("Translating ${job.bookTitle}", "Preparing the book…")
+        try {
+            setForeground(
+                androidx.work.ForegroundInfo(
+                    jobId.hashCode(),
+                    androidx.core.app.NotificationCompat.Builder(applicationContext, "download")
+                        .setContentTitle("Translating ${job.bookTitle}")
+                        .setContentText("Preparing the book…")
+                        .setSmallIcon(android.R.drawable.ic_menu_upload)
+                        .setOngoing(true)
+                        .build()
+                )
+            )
+        } catch (_: Exception) {}
 
         val service = BookTranslationService(
             libraryRepository = app.libraryRepository,
@@ -65,6 +77,7 @@ class TranslationJobWorker(
                 )
                 Result.failure()
             }
+            BookTranslationService.Outcome.RetryableError -> Result.retry()
             BookTranslationService.Outcome.Stopped -> Result.failure()
             is BookTranslationService.Outcome.Failed -> {
                 showCompletion(applicationContext, "Translation failed", outcome.message)
