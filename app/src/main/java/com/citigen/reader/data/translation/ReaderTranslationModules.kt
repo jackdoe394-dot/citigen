@@ -689,7 +689,7 @@ class TranslationModuleRouter(
     private fun validateLangs(srcRaw: String, tgtRaw: String): Result<Pair<String, String>> {
         if (srcRaw.isBlank()) return Result.failure(IllegalStateException("Choose a source language before translating."))
         if (tgtRaw.isBlank()) return Result.failure(IllegalStateException("Choose a target language before translating."))
-        val src = TranslationLanguages.resolve(srcRaw); val tgt = TranslationLanguages.codeForName(tgtRaw)
+        val src = TranslationLanguages.resolve(srcRaw); val tgt = TranslationLanguages.resolve(tgtRaw)
         if (src == tgt) return Result.failure(IllegalStateException("Source and target languages are the same. Choose a different target language."))
         return Result.success(src to tgt)
     }
