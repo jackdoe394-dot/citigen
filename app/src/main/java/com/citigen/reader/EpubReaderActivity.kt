@@ -1396,16 +1396,24 @@ class EpubReaderActivity : FragmentActivity(), EpubNavigatorFragment.Listener {
                             onTranslateWholeBook = viewModel::translateWholeBook,
                             onStartEpubTranslation = { options ->
                                 lifecycleScope.launch {
-                                    val book = app.libraryRepository.getBook(bookId)
-                                        ?: app.libraryRepository.allBooks().firstOrNull { it.filePath == currentPath }
-                                    if (book == null) {
-                                        Toast.makeText(
-                                            this@EpubReaderActivity,
-                                            tr("Please import this book into your library shelf first."),
-                                            Toast.LENGTH_LONG,
-                                        ).show()
-                                        return@launch
-                                    }
+                                    val resolvedBookId = aiBookId.value ?: currentBookId
+                                    val allBooks = app.libraryRepository.allBooks()
+                                    val book = (resolvedBookId?.let { id -> allBooks.firstOrNull { it.id == id } })
+                                        ?: allBooks.firstOrNull { it.filePath == currentPath }
+                                        ?: allBooks.firstOrNull { File(it.filePath).name == File(currentPath).name }
+                                        ?: run {
+                                            val newBook = com.citigen.reader.data.model.Book(
+                                                id = resolvedBookId ?: java.util.UUID.randomUUID().toString(),
+                                                title = aiBookTitle.value.ifBlank { File(currentPath).nameWithoutExtension },
+                                                author = aiBookAuthor.value,
+                                                filePath = currentPath,
+                                                format = BookFormat.EPUB,
+                                                fileSize = File(currentPath).length(),
+                                                dateAdded = System.currentTimeMillis()
+                                            )
+                                            app.libraryRepository.upsertBook(newBook)
+                                            newBook
+                                        }
                                     val job = runCatching {
                                         app.translationJobRepository.create(
                                             book = book,
@@ -1429,7 +1437,7 @@ class EpubReaderActivity : FragmentActivity(), EpubNavigatorFragment.Listener {
                                     closeDrawer(GravityCompat.END)
                                     Toast.makeText(
                                         this@EpubReaderActivity,
-                                        tr("Translation started. Track it in Settings → Translation progress."),
+                                        tr("Translating ${book.title}… Track in Settings → Translation progress or AI Hub."),
                                         Toast.LENGTH_LONG,
                                     ).show()
                                 }
@@ -2136,22 +2144,25 @@ class EpubReaderActivity : FragmentActivity(), EpubNavigatorFragment.Listener {
                     Toast.makeText(this, tr("Choose two different languages."), Toast.LENGTH_SHORT).show()
                     return@setPositiveButton
                 }
-                val targetBookId = aiBookId.value
-                if (targetBookId.isNullOrBlank()) {
-                    Toast.makeText(this, tr("Import this EPUB into the library before using AI."), Toast.LENGTH_SHORT).show()
-                    return@setPositiveButton
-                }
                 lifecycleScope.launch {
-                    val book = app.libraryRepository.getBook(targetBookId)
-                        ?: app.libraryRepository.allBooks().firstOrNull { it.filePath == currentPath }
-                    if (book == null) {
-                        Toast.makeText(
-                            this@EpubReaderActivity,
-                            tr("Please import this book into your library shelf first."),
-                            Toast.LENGTH_LONG,
-                        ).show()
-                        return@launch
-                    }
+                    val resolvedBookId = aiBookId.value ?: currentBookId
+                    val allBooks = app.libraryRepository.allBooks()
+                    val book = (resolvedBookId?.let { id -> allBooks.firstOrNull { it.id == id } })
+                        ?: allBooks.firstOrNull { it.filePath == currentPath }
+                        ?: allBooks.firstOrNull { File(it.filePath).name == File(currentPath).name }
+                        ?: run {
+                            val newBook = com.citigen.reader.data.model.Book(
+                                id = resolvedBookId ?: java.util.UUID.randomUUID().toString(),
+                                title = aiBookTitle.value.ifBlank { File(currentPath).nameWithoutExtension },
+                                author = aiBookAuthor.value,
+                                filePath = currentPath,
+                                format = BookFormat.EPUB,
+                                fileSize = File(currentPath).length(),
+                                dateAdded = System.currentTimeMillis()
+                            )
+                            app.libraryRepository.upsertBook(newBook)
+                            newBook
+                        }
                     val job = runCatching {
                         app.translationJobRepository.create(
                             book = book,
@@ -2174,7 +2185,7 @@ class EpubReaderActivity : FragmentActivity(), EpubNavigatorFragment.Listener {
                     enqueueTranslationJob(this@EpubReaderActivity, job.id)
                     Toast.makeText(
                         this@EpubReaderActivity,
-                        tr("Translation started. Track it in Settings → Translation progress."),
+                        tr("Translating ${book.title}… Track in Settings → Translation progress or AI Hub."),
                         Toast.LENGTH_LONG,
                     ).show()
                 }

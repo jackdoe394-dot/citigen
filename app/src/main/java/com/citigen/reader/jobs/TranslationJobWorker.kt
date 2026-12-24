@@ -65,7 +65,7 @@ class TranslationJobWorker(
                 showCompletion(
                     applicationContext,
                     "Translated EPUB saved",
-                    "${outcome.title} is on your library shelf.",
+                    "${outcome.title} is saved on your library shelf (${outcome.outputPath ?: "imported"}).",
                 )
                 Result.success()
             }
