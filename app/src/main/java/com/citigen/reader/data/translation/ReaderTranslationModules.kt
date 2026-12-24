@@ -448,4 +448,295 @@ class GroqTranslationModule(
 }
 
 /** Direct Cloudflare Workers AI translation, no Groq attempt. */
-class
+class CloudflareWorkersAiTranslationModule(
+    private val accountId: String,
+    private val token: String,
+    private val model: String,
+) : ReaderTranslationModule {
+    override val label = "Cloudflare Workers AI"
+
+    override suspend fun translate(
+        text: String,
+        sourceLang: String,
+        targetLang: String,
+    ): Result<TranslationResponse> = withContext(Dispatchers.IO) {
+        runCatching {
+            val cleanAccount = accountId.trim()
+            require(cleanAccount.isNotBlank()) {
+                "Add your Cloudflare account ID in the translation settings."
+            }
+            require(CloudflareCredentials.isValid(cleanAccount)) {
+                CloudflareCredentials.INVALID_MESSAGE
+            }
+            require(token.isNotBlank()) {
+                "Add a Cloudflare API token with Workers AI permission."
+            }
+            val cleaned = text.trim()
+            require(cleaned.isNotEmpty()) { "Text is empty" }
+            try {
+                OpenAiChatClient.complete(
+                    endpoint = "https://api.cloudflare.com/client/v4/accounts/$cleanAccount/ai/v1/chat/completions",
+                    bearerToken = token,
+                    request = ChatCompletionRequest(
+                        model = sanitizeModelId(model, "@cf/zai-org/glm-4.7-flash"),
+                        messages = buildChatTranslationMessages(cleaned, sourceLang, targetLang),
+                        maxTokens = 4096,
+                        reasoningEffort = "low",
+                        enableThinking = false,
+                    ),
+                )
+            } catch (error: ChatCompletionHttpException) {
+                if (error.code == 401 || error.code == 403) {
+                    throw IllegalStateException(CloudflareCredentials.authMessage(error.code), error)
+                }
+                throw error
+            }
+        }.map {
+            TranslationResponse(
+                text = it,
+                providerLabel = label,
+                providerModule = TranslationModule.CLOUDFLARE_WORKERS_AI,
+            )
+        }
+    }
+}
+
+private fun buildChatTranslationMessages(
+    text: String,
+    sourceLang: String,
+    targetLang: String,
+): List<ChatMessage> {
+    val source = TranslationLanguages.label(TranslationLanguages.resolve(sourceLang))
+    val target = TranslationLanguages.targetPrompt(targetLang)
+    return listOf(
+        ChatMessage(
+            role = "system",
+            content = "You are a precise translation engine. Translate the user's text from " +
+                "$source into $target. Preserve tone, formatting and line breaks. " +
+                "Output ONLY the translated text with no commentary or quotes.",
+        ),
+        ChatMessage(role = "user", content = text.take(12_000)),
+    )
+}
+
+/**
+ * One OpenAI-compatible chat provider (OpenRouter) for the
+ * side-by-side window. Keys and models come from the reading companion's
+ * settings, so every AI module is configured in one place.
+ */
+class OpenAiCompatibleTranslationModule(
+    private val endpoint: String,
+    private val apiKey: String,
+    private val model: String,
+    providerLabel: String,
+    private val module: TranslationModule,
+) : ReaderTranslationModule {
+
+    override val label: String = providerLabel
+
+    override suspend fun translate(
+        text: String,
+        sourceLang: String,
+        targetLang: String,
+    ): Result<TranslationResponse> = withContext(Dispatchers.IO) {
+        val cleaned = text.trim()
+        if (cleaned.isEmpty()) {
+            return@withContext Result.failure(IllegalArgumentException("Text is empty"))
+        }
+        if (apiKey.isBlank()) {
+            return@withContext Result.failure(
+                IllegalStateException(
+                    "Add a $label API key in the AI Reading Companion settings.",
+                ),
+            )
+        }
+        suspend fun completeWith(chosenModel: String): String = OpenAiChatClient.complete(
+            endpoint = endpoint,
+            bearerToken = apiKey,
+            request = ChatCompletionRequest(
+                model = chosenModel,
+                messages = buildChatTranslationMessages(cleaned, sourceLang, targetLang),
+                maxTokens = 4096,
+            ),
+        )
+        runCatching {
+            completeWith(model)
+        }.map { translated ->
+            TranslationResponse(translated, label, module)
+        }
+    }
+}
+
+data class TranslationOutput(
+    val text: String,
+    val module: TranslationModule,
+    val attempts: List<String> = emptyList(),
+    /** The provider that actually served the text when a module has a fallback. */
+    val providerLabel: String = "",
+)
+
+private class RoutedAiTranslationModule(
+    private val engine: ActiveAiEngine,
+    private val config: AiRoutingConfig,
+    override val label: String,
+    private val module: TranslationModule,
+) : ReaderTranslationModule {
+    override suspend fun translate(
+        text: String,
+        sourceLang: String,
+        targetLang: String,
+    ): Result<TranslationResponse> = withContext(Dispatchers.IO) {
+        val cleaned = text.trim()
+        if (cleaned.isEmpty()) return@withContext Result.failure(IllegalArgumentException("Text is empty"))
+        val src = TranslationLanguages.label(TranslationLanguages.resolve(sourceLang))
+        val tgt = TranslationLanguages.targetPrompt(targetLang)
+        val sys = "You are a precise literary translator. Translate from $src into $tgt. Preserve paragraph and line breaks, dialogue, punctuation and tone. Output ONLY the translation."
+        val budget = AiProviderRouter.translationBatchCharBudget(engine).coerceAtLeast(3_000)
+        val out = mutableListOf<String>()
+        for (chunk in splitChunks(cleaned, budget)) {
+            val res = AiProviderRouter.generateCompletionForEngine(engine, config, sys, chunk, temperature = 0.1, maxTokens = 4096)
+            out += res.getOrElse { return@withContext Result.failure(it) }.trim()
+        }
+        Result.success(TranslationResponse(out.joinToString("\n\n"), label, module))
+    }
+
+    private fun splitChunks(text: String, max: Int): List<String> {
+        if (text.length <= max) return listOf(text)
+        val out = mutableListOf<String>()
+        val cur = StringBuilder()
+        fun flush() { if (cur.isNotBlank()) { out += cur.toString().trim(); cur.clear() } }
+        fun add(p: String, sep: String) {
+            if (p.length > max) {
+                flush(); var s = 0
+                while (s < p.length) {
+                    var e = (s + max).coerceAtMost(p.length)
+                    if (e < p.length) p.lastIndexOf(' ', e).takeIf { it > s + max / 2 }?.let { e = it }
+                    out += p.substring(s, e).trim(); s = e
+                    while (s < p.length && p[s].isWhitespace()) s++
+                }; return
+            }
+            if (cur.length + (if (cur.isEmpty()) 0 else sep.length) + p.length > max) flush()
+            if (cur.isNotEmpty()) cur.append(sep); cur.append(p)
+        }
+        for (para in text.split(Regex("\\n\\s*\\n"))) {
+            val t = para.trim(); if (t.isEmpty()) continue
+            if (t.length <= max) add(t, "\n\n") else para.split('\n').map { it.trim() }.filter { it.isNotEmpty() }.forEach { add(it, "\n") }
+        }
+        flush(); return out.ifEmpty { listOf(text) }
+    }
+}
+
+/** Chooses the provider in the side-by-side window and falls back on failure. */
+class TranslationModuleRouter(
+    private val settingsRepository: SettingsRepository,
+    private val aiSettingsStore: AiSettingsStore? = null,
+) {
+    private fun unifiedConfig(s: com.citigen.reader.data.repository.ReaderSettings): AiRoutingConfig =
+        mergeRoutingConfig(s.ai, s.translation, aiSettingsStore?.currentConfig())
+
+    private fun automaticOrder(): List<TranslationModule> {
+        val s = settingsRepository.settings.value
+        val c = unifiedConfig(s)
+        val ai = s.ai
+        return listOfNotNull(
+            TranslationModule.GEMINI.takeIf { c.geminiApiKey.isNotBlank() },
+            TranslationModule.OPENROUTER.takeIf { c.openRouterApiKey.isNotBlank() },
+            TranslationModule.MY_MEMORY,
+            TranslationModule.CLOUDFLARE_WORKERS_AI.takeIf { c.cloudflareAccountId.isNotBlank() && c.cloudflareApiToken.isNotBlank() },
+            TranslationModule.GROQ.takeIf { c.groqApiKey.isNotBlank() },
+            TranslationModule.NVIDIA_NIM.takeIf { c.nvidiaApiKey.isNotBlank() },
+            TranslationModule.KILO_FREE.takeIf { c.kiloFallbackEnabled },
+            TranslationModule.LOCAL_AI.takeIf { ai.enabled && ai.provider == AiProvider.TINY_MODEL && ai.localModelPath.isNotBlank() },
+        )
+    }
+
+    private fun modulesForSelectedSetting(): List<TranslationModule> {
+        val m = settingsRepository.settings.value.translation.module
+        return if (m == TranslationModule.AUTOMATIC) automaticOrder() else listOf(m)
+    }
+
+    suspend fun translate(
+        text: String, sourceLanguage: String, targetLanguage: String, wholeBook: Boolean = false,
+    ): Result<TranslationOutput> = withContext(Dispatchers.IO) {
+        val s = settingsRepository.settings.value
+        val (src, tgt) = validateLangs(sourceLanguage, targetLanguage).getOrElse { return@withContext Result.failure(it) }
+        translateWithOrder(text, src, tgt, targetLanguage, modulesForSelectedSetting(), s)
+    }
+
+    suspend fun translateWholeBook(
+        pages: List<Pair<String, String>>, sourceLanguage: String, targetLanguage: String,
+        onProgress: (current: Int, total: Int) -> Unit = { _, _ -> },
+    ): Result<TranslationOutput> = withContext(Dispatchers.IO) {
+        val s = settingsRepository.settings.value
+        if (pages.isEmpty()) return@withContext Result.failure(IllegalStateException("This book has no readable text."))
+        val (src, tgt) = validateLangs(sourceLanguage, targetLanguage).getOrElse { return@withContext Result.failure(it) }
+        val ordered = modulesForSelectedSetting()
+        val attempts = mutableListOf<String>(); val out = StringBuilder()
+        var usedModule: TranslationModule? = null; var usedLabel = ""
+        pages.forEachIndexed { idx, (title, text) ->
+            onProgress(idx + 1, pages.size)
+            val sec = translateWithOrder(text, src, tgt, targetLanguage, ordered, s).getOrElse { e ->
+                return@withContext Result.failure(IllegalStateException("Page \"$title\" could not be translated: ${e.message}", e))
+            }
+            attempts += sec.attempts; usedModule = sec.module; usedLabel = sec.providerLabel.ifBlank { usedLabel }
+            out.appendLine("### [$title]").appendLine(sec.text.trim()).appendLine()
+        }
+        Result.success(TranslationOutput(out.toString().trim(), usedModule ?: TranslationModule.MY_MEMORY, attempts.distinct(), usedLabel))
+    }
+
+    private fun validateLangs(srcRaw: String, tgtRaw: String): Result<Pair<String, String>> {
+        if (srcRaw.isBlank()) return Result.failure(IllegalStateException("Choose a source language before translating."))
+        if (tgtRaw.isBlank()) return Result.failure(IllegalStateException("Choose a target language before translating."))
+        val src = TranslationLanguages.resolve(srcRaw); val tgt = TranslationLanguages.resolve(tgtRaw)
+        if (src == tgt) return Result.failure(IllegalStateException("Source and target languages are the same. Choose a different target language."))
+        return Result.success(src to tgt)
+    }
+
+    private suspend fun translateWithOrder(
+        text: String, sourceCode: String, targetCode: String, targetLanguageName: String,
+        ordered: List<TranslationModule>, settings: com.citigen.reader.data.repository.ReaderSettings,
+    ): Result<TranslationOutput> {
+        val attempts = mutableListOf<String>(); var lastError: Throwable? = null
+        for (module in ordered) {
+            val p = moduleFor(module, settings)
+            val tgt = TranslationLanguages.targetPrompt(targetLanguageName.ifBlank { targetCode })
+            val res = try { p.translate(text, sourceCode, tgt) } catch (ce: CancellationException) { throw ce } catch (t: Throwable) { Result.failure(t) }
+            res.fold(
+                onSuccess = { o -> return Result.success(TranslationOutput(o.text, o.providerModule ?: module, attempts, o.providerLabel)) },
+                onFailure = { e -> lastError = e; attempts += "${p.label}: ${e.message ?: "failed"}"; logTranslationFailure(p.label, e) },
+            )
+        }
+        return Result.failure(lastError ?: IllegalStateException("No translation module is available"))
+    }
+
+    suspend fun testModule(module: TranslationModule): Result<TranslationOutput> = withContext(Dispatchers.IO) {
+        val p = moduleFor(module, settingsRepository.settings.value)
+        val res = try { p.translate("Hello, world.", "en", "ro") } catch (ce: CancellationException) { throw ce } catch (t: Throwable) { Result.failure(t) }
+        res.fold(
+            onSuccess = { o -> Result.success(TranslationOutput(o.text, o.providerModule ?: module, providerLabel = o.providerLabel.ifBlank { p.label })) },
+            onFailure = { e -> logTranslationFailure(p.label, e); Result.failure(e) },
+        )
+    }
+
+    private fun logTranslationFailure(provider: String, error: Throwable) {
+        val ctx = CitigenApp.instanceOrNull()?.applicationContext ?: return
+        CrashLogger.noteAiError(ctx, "Translation ($provider)", error)
+    }
+
+    private fun moduleFor(module: TranslationModule, settings: com.citigen.reader.data.repository.ReaderSettings): ReaderTranslationModule {
+        val c = unifiedConfig(settings)
+        return when (module) {
+            TranslationModule.MY_MEMORY -> MyMemoryTranslationModule()
+            TranslationModule.LOCAL_AI -> LocalAiTranslationModule(settingsRepository)
+            TranslationModule.GEMINI -> RoutedAiTranslationModule(ActiveAiEngine.GEMINI, c, "Gemini", TranslationModule.GEMINI)
+            TranslationModule.GROQ -> RoutedAiTranslationModule(ActiveAiEngine.GROQ, c, "Groq", TranslationModule.GROQ)
+            TranslationModule.OPENROUTER -> RoutedAiTranslationModule(ActiveAiEngine.OPENROUTER, c, "OpenRouter", TranslationModule.OPENROUTER)
+            TranslationModule.CLOUDFLARE_WORKERS_AI -> RoutedAiTranslationModule(ActiveAiEngine.CLOUDFLARE, c, "Cloudflare Workers AI", TranslationModule.CLOUDFLARE_WORKERS_AI)
+            TranslationModule.NVIDIA_NIM -> RoutedAiTranslationModule(ActiveAiEngine.NVIDIA_NIM, c, "NVIDIA NIM", TranslationModule.NVIDIA_NIM)
+            TranslationModule.KILO_FREE -> RoutedAiTranslationModule(ActiveAiEngine.KILO_FREE, c, "Kilo Auto Free", TranslationModule.KILO_FREE)
+            TranslationModule.AUTOMATIC -> MyMemoryTranslationModule()
+        }
+    }
+
+    fun close() {}
+}
