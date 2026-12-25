@@ -134,11 +134,13 @@ jobs:
           VER_NAME="0.1.${VER_CODE}"
           SHA256=$(sha256sum dist/citigen-arm64-release-signed.apk | awk '{print $1}')
           NOTES=$(printf '{"versionCode":%s,"versionName":"%s","sha256":"%s"}' "$VER_CODE" "$VER_NAME" "$SHA256")
+          echo "$NOTES" > dist/latest.json
+          cp dist/citigen-arm64-release-signed.apk dist/latest.apk
  
           TAG="v${VER_CODE}"
           if gh release view "$TAG" >/dev/null 2>&1; then
-            gh release upload "$TAG" dist/citigen-arm64-release-signed.apk --clobber
+            gh release upload "$TAG" dist/citigen-arm64-release-signed.apk dist/latest.apk dist/latest.json --clobber
             gh release edit "$TAG" --title "Citigen ${VER_NAME}" --notes "$NOTES" --latest
           else
-            gh release create "$TAG" dist/citigen-arm64-release-signed.apk --title "Citigen ${VER_NAME}" --notes "$NOTES" --latest
+            gh release create "$TAG" dist/citigen-arm64-release-signed.apk dist/latest.apk dist/latest.json --title "Citigen ${VER_NAME}" --notes "$NOTES" --latest
           fi

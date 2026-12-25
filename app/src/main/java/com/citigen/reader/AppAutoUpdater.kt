@@ -157,11 +157,21 @@ object AppAutoUpdater {
         return md.digest().joinToString("") { "%02x".format(it) }
     }
     private fun fetchJson(url: String): JSONObject {
-        val c = (URL(url).openConnection() as HttpURLConnection).apply { connectTimeout = 15000; readTimeout = 20000 }
+        val c = (URL(url).openConnection() as HttpURLConnection).apply {
+            connectTimeout = 15000
+            readTimeout = 20000
+            instanceFollowRedirects = true
+            setRequestProperty("User-Agent", "Citigen-Updater")
+        }
         return try { if (c.responseCode !in 200..299) error("HTTP ${c.responseCode}"); JSONObject(c.inputStream.bufferedReader().use { it.readText() }) } finally { c.disconnect() }
     }
     private fun downloadApk(url: String, dest: File): String {
-        val c = (URL(url).openConnection() as HttpURLConnection).apply { connectTimeout = 15000; readTimeout = 120000 }
+        val c = (URL(url).openConnection() as HttpURLConnection).apply {
+            connectTimeout = 15000
+            readTimeout = 120000
+            instanceFollowRedirects = true
+            setRequestProperty("User-Agent", "Citigen-Updater")
+        }
         return try {
             if (c.responseCode !in 200..299) error("HTTP ${c.responseCode}")
             val md = MessageDigest.getInstance("SHA-256")
