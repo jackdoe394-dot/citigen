@@ -37,7 +37,7 @@ class AiRotationSandboxTest {
             if (engine == ActiveAiEngine.GEMINI && pageNum >= 5) {
                 throw ChatCompletionHttpException(429, 60.0, "rate limit")
             }
-            if (engine == ActiveAiEngine.GROQ && pageNum >= 20) {
+            if (engine == ActiveAiEngine.OPENROUTER && pageNum >= 20) {
                 throw IllegalStateException("HTTP 503 timeout")
             }
             "Translated Page $pageNum"
@@ -49,12 +49,12 @@ class AiRotationSandboxTest {
                 systemPrompt = "Translate to Romanian",
                 userMessage = "Page $page",
             )
-            assertTrue("Page $page should succeed", result.isSuccess)
+            assertTrue("Page $page should succeed, got: ${result.exceptionOrNull()}", result.isSuccess)
             assertEquals("Translated Page $page", result.getOrNull())
         }
 
-        assertTrue("Gemini should have been used", usedEngines.contains(ActiveAiEngine.GEMINI))
-        assertTrue("Groq should have been used", usedEngines.contains(ActiveAiEngine.GROQ))
-        assertTrue("OpenRouter should have been used", usedEngines.contains(ActiveAiEngine.OPENROUTER))
+        assertTrue("Gemini should have been used, used: $usedEngines", usedEngines.contains(ActiveAiEngine.GEMINI))
+        assertTrue("OpenRouter should have been used, used: $usedEngines", usedEngines.contains(ActiveAiEngine.OPENROUTER))
+        assertTrue("Groq should have been used, used: $usedEngines", usedEngines.contains(ActiveAiEngine.GROQ))
     }
 }
