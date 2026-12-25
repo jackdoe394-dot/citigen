@@ -43,6 +43,11 @@ jobs:
         with:
           gradle-version: wrapper
 
+      - name: Run AI Rotation Sandbox Test
+        run: |
+          chmod +x ./gradlew
+          ./gradlew :app:testDebugUnitTest --tests "*AiRotationSandboxTest*" --no-daemon
+
       - name: Build shrunk release APK
         id: build_apk
         env:
