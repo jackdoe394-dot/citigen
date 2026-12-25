@@ -13,6 +13,8 @@ import com.citigen.reader.data.model.WholeBookTranslationOptions
 import com.citigen.reader.data.repository.mergeRoutingConfig
 import com.citigen.reader.data.translation.BookTranslationService
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
 
@@ -137,7 +139,7 @@ fun enqueueTranslationJob(context: Context, jobId: String) {
 
 fun enqueueDocumentTranslationWithOptions(context: Context, bookId: String, options: WholeBookTranslationOptions) {
     val app = CitigenApp.instanceOrNull() ?: return
-    kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.IO).launch {
+    CoroutineScope(Dispatchers.IO).launch {
         val job = app.translationJobRepository.create(
             bookId = bookId,
             mode = options.mode,
