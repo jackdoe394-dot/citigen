@@ -102,12 +102,11 @@ object AppAutoUpdater {
     fun checkAndInstall(ctx: Context, manual: Boolean) {
         val app = ctx.applicationContext; sync(app); if (_state.value.busy) return
         val base = decodeRes(app, R.string.citigen_updater_url_b64).trimEnd('/')
-        val key = decodeRes(app, R.string.citigen_updater_key_b64)
-        if (base.isEmpty() || key.isEmpty()) { if (manual) _state.value = _state.value.copy(status = "Updater not configured"); return }
+        if (base.isEmpty()) { if (manual) _state.value = _state.value.copy(status = "Updater not configured"); return }
         scope.launch {
             _state.value = _state.value.copy(busy = true, status = if (manual) "Checking for updates…" else "", pendingConfirmIntent = null)
             try {
-                val meta = fetchJson("$base/latest.json", key)
+                val meta = fetchJson("$base/latest.json")
                 val rCode = meta.optLong("versionCode", 0L); val rName = meta.optString("versionName", "v$rCode")
                 val sha = meta.optString("sha256", "").lowercase(); val (lCode, _) = versionInfo(app)
                 if (rCode <= lCode) {
@@ -119,7 +118,7 @@ object AppAutoUpdater {
                 if (!apk.isFile || apk.length() <= 0L || (sha.isNotEmpty() && fileSha(apk) != sha)) {
                     _state.value = _state.value.copy(status = "Downloading $rName in background…")
                     val tmp = File(app.cacheDir, "citigen-upd-$rCode.tmp")
-                    val got = downloadApk("$base/latest.apk", key, tmp)
+                    val got = downloadApk("$base/latest.apk", tmp)
                     if (sha.isNotEmpty() && got != sha) { tmp.delete(); _state.value = _state.value.copy(busy = false, status = "Checksum mismatch"); return@launch }
                     if (apk.exists()) apk.delete()
                     if (!tmp.renameTo(apk)) { tmp.copyTo(apk, true); tmp.delete() }
@@ -157,12 +156,12 @@ object AppAutoUpdater {
         f.inputStream().use { inp -> val b = ByteArray(16384); while (true) { val n = inp.read(b); if (n <= 0) break; md.update(b, 0, n) } }
         return md.digest().joinToString("") { "%02x".format(it) }
     }
-    private fun fetchJson(url: String, key: String): JSONObject {
-        val c = (URL(url).openConnection() as HttpURLConnection).apply { connectTimeout = 15000; readTimeout = 20000; setRequestProperty("X-Citigen-Key", key) }
+    private fun fetchJson(url: String): JSONObject {
+        val c = (URL(url).openConnection() as HttpURLConnection).apply { connectTimeout = 15000; readTimeout = 20000 }
         return try { if (c.responseCode !in 200..299) error("HTTP ${c.responseCode}"); JSONObject(c.inputStream.bufferedReader().use { it.readText() }) } finally { c.disconnect() }
     }
-    private fun downloadApk(url: String, key: String, dest: File): String {
-        val c = (URL(url).openConnection() as HttpURLConnection).apply { connectTimeout = 15000; readTimeout = 120000; setRequestProperty("X-Citigen-Key", key) }
+    private fun downloadApk(url: String, dest: File): String {
+        val c = (URL(url).openConnection() as HttpURLConnection).apply { connectTimeout = 15000; readTimeout = 120000 }
         return try {
             if (c.responseCode !in 200..299) error("HTTP ${c.responseCode}")
             val md = MessageDigest.getInstance("SHA-256")

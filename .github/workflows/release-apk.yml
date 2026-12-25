@@ -52,7 +52,6 @@ jobs:
         id: build_apk
         env:
           UPDATER_URL: ${{ secrets.UPDATER_URL }}
-          UPDATER_KEY: ${{ secrets.UPDATER_KEY }}
         run: |
           chmod +x ./gradlew
           ./gradlew assembleRelease --no-daemon --max-workers=2 -Dorg.gradle.jvmargs="-Xmx4096m -XX:MaxMetaspaceSize=512m -Dfile.encoding=UTF-8"

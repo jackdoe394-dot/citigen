@@ -26,7 +26,6 @@ android {
         versionName = "0.1.$versionCode"
         val b64 = Base64.getEncoder()
         resValue("string", "citigen_updater_url_b64", b64.encodeToString((System.getenv("UPDATER_URL") ?: "").trim().trimEnd('/').toByteArray()))
-        resValue("string", "citigen_updater_key_b64", b64.encodeToString((System.getenv("UPDATER_KEY") ?: "").trim().toByteArray()))
         ndk {
             // Some native dependencies (Tesseract, LiteRT) only ship 64-bit
             // libraries. Restricting the APK to 64-bit prevents installation

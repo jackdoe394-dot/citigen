@@ -26,15 +26,19 @@ object SecretStore {
 
     fun encrypt(plain: String): String {
         if (plain.isEmpty()) return ""
-        val cipher = Cipher.getInstance(TRANSFORMATION)
-        cipher.init(Cipher.ENCRYPT_MODE, key())
-        val iv = cipher.iv
-        val encrypted = cipher.doFinal(plain.toByteArray(Charsets.UTF_8))
-        val combined = ByteArray(iv.size + encrypted.size).apply {
-            System.arraycopy(iv, 0, this, 0, iv.size)
-            System.arraycopy(encrypted, 0, this, iv.size, encrypted.size)
+        return try {
+            val cipher = Cipher.getInstance(TRANSFORMATION)
+            cipher.init(Cipher.ENCRYPT_MODE, key())
+            val iv = cipher.iv
+            val encrypted = cipher.doFinal(plain.toByteArray(Charsets.UTF_8))
+            val combined = ByteArray(iv.size + encrypted.size).apply {
+                System.arraycopy(iv, 0, this, 0, iv.size)
+                System.arraycopy(encrypted, 0, this, iv.size, encrypted.size)
+            }
+            PREFIX + Base64.encodeToString(combined, Base64.NO_WRAP)
+        } catch (_: Exception) {
+            ""
         }
-        return PREFIX + Base64.encodeToString(combined, Base64.NO_WRAP)
     }
 
     fun decrypt(stored: String?): String = decryptOrNull(stored) ?: ""

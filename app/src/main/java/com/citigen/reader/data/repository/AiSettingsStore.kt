@@ -29,51 +29,65 @@ class AiSettingsStore(context: Context) {
         val preferred = preferredRaw?.let { name ->
             ActiveAiEngine.entries.firstOrNull { it.name == name && it != ActiveAiEngine.NONE }
         }
+
+        fun loadSecret(key: String, default: String): String {
+            val raw = prefs.getString(key, null) ?: return default
+            if (raw.isEmpty()) return ""
+            if (!SecretStore.isStoredSecurely(raw)) {
+                val encrypted = SecretStore.encrypt(raw)
+                if (encrypted.isNotEmpty()) {
+                    prefs.edit { putString(key, encrypted) }
+                }
+                return raw
+            }
+            return SecretStore.decryptOrNull(raw) ?: ""
+        }
+
         return AiRoutingConfig(
-            geminiApiKey = prefs.getString("gemini_key", defaults.geminiApiKey).orEmpty().trim(),
+            geminiApiKey = loadSecret("gemini_key", defaults.geminiApiKey).trim(),
             geminiModel = sanitizeModel(
                 prefs.getString("gemini_model", defaults.geminiModel).orEmpty(),
                 defaults.geminiModel,
             ),
-            openRouterApiKey = prefs.getString("openrouter_key", defaults.openRouterApiKey).orEmpty().trim(),
+            openRouterApiKey = loadSecret("openrouter_key", defaults.openRouterApiKey).trim(),
             openRouterModel = sanitizeModel(
                 prefs.getString("openrouter_model", defaults.openRouterModel).orEmpty(),
                 defaults.openRouterModel,
             ),
-            groqApiKey = prefs.getString("groq_key", defaults.groqApiKey).orEmpty().trim(),
+            groqApiKey = loadSecret("groq_key", defaults.groqApiKey).trim(),
             groqModel = sanitizeModel(
                 prefs.getString("groq_model", defaults.groqModel).orEmpty(),
                 defaults.groqModel,
             ),
             cloudflareAccountId = prefs.getString("cf_account_id", defaults.cloudflareAccountId).orEmpty().trim(),
-            cloudflareApiToken = prefs.getString("cf_api_token", defaults.cloudflareApiToken).orEmpty().trim(),
+            cloudflareApiToken = loadSecret("cf_api_token", defaults.cloudflareApiToken).trim(),
             cloudflareModel = sanitizeModel(
                 prefs.getString("cf_model", defaults.cloudflareModel).orEmpty(),
                 defaults.cloudflareModel,
             ),
-            nvidiaApiKey = prefs.getString("nvidia_key", defaults.nvidiaApiKey).orEmpty().trim(),
+            nvidiaApiKey = loadSecret("nvidia_key", defaults.nvidiaApiKey).trim(),
             nvidiaModel = sanitizeModel(prefs.getString("nvidia_model", defaults.nvidiaModel).orEmpty(), defaults.nvidiaModel),
             kiloFallbackEnabled = prefs.getBoolean("kilo_fallback_enabled", defaults.kiloFallbackEnabled),
-            tavilyApiKey = prefs.getString("tavily_key", defaults.tavilyApiKey).orEmpty().trim(),
+            tavilyApiKey = loadSecret("tavily_key", defaults.tavilyApiKey).trim(),
             preferredEngine = preferred,
         )
     }
 
     private fun writeToPrefs(c: AiRoutingConfig) {
         prefs.edit {
-            putString("gemini_key", c.geminiApiKey.trim())
+            putString("gemini_key", SecretStore.encrypt(c.geminiApiKey.trim()))
             putString("gemini_model", sanitizeModel(c.geminiModel, AiRoutingConfig().geminiModel))
-            putString("openrouter_key", c.openRouterApiKey.trim())
+            putString("openrouter_key", SecretStore.encrypt(c.openRouterApiKey.trim()))
             putString("openrouter_model", sanitizeModel(c.openRouterModel, AiRoutingConfig().openRouterModel))
-            putString("groq_key", c.groqApiKey.trim())
+            putString("groq_key", SecretStore.encrypt(c.groqApiKey.trim()))
             putString("groq_model", sanitizeModel(c.groqModel, AiRoutingConfig().groqModel))
             putString("cf_account_id", c.cloudflareAccountId.trim())
-            putString("cf_api_token", c.cloudflareApiToken.trim())
+            putString("cf_api_token", SecretStore.encrypt(c.cloudflareApiToken.trim()))
             putString("cf_model", sanitizeModel(c.cloudflareModel, AiRoutingConfig().cloudflareModel))
-            putString("nvidia_key", c.nvidiaApiKey.trim())
+            putString("nvidia_key", SecretStore.encrypt(c.nvidiaApiKey.trim()))
             putString("nvidia_model", sanitizeModel(c.nvidiaModel, AiRoutingConfig().nvidiaModel))
             putBoolean("kilo_fallback_enabled", c.kiloFallbackEnabled)
-            putString("tavily_key", c.tavilyApiKey.trim())
+            putString("tavily_key", SecretStore.encrypt(c.tavilyApiKey.trim()))
             putString("preferred_engine", c.preferredEngine?.name)
         }
     }
