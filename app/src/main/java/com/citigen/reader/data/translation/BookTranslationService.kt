@@ -124,7 +124,7 @@ class BookTranslationService(
                 )
             }
             val batchConfig = config.copy(
-                preferredEngine = engine.takeUnless { it == ActiveAiEngine.NONE },
+                preferredEngine = if (job.engineOverride.isBlank()) null else engine.takeUnless { it == ActiveAiEngine.NONE },
             )
             val baseBudget = if (useMyMemory) {
                 1_200
@@ -153,6 +153,18 @@ class BookTranslationService(
                 ) {
                     return Outcome.Stopped
                 }
+
+                val resolvedEngineForBatch = if (!useMyMemory && job.engineOverride.isBlank()) {
+                    AiProviderRouter.resolveWholeBookEngine(batchConfig)
+                } else {
+                    engine
+                }
+                jobs.setProgress(
+                    jobId,
+                    enhancedSegments.size,
+                    done,
+                    "Translating with ${resolvedEngineForBatch.displayName} (${done + 1}/${enhancedSegments.size})…",
+                )
 
                 when (
                     val result = translateBatch(

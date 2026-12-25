@@ -350,6 +350,11 @@ object AiProviderRouter {
         return if (primary == ActiveAiEngine.NONE) all else listOf(primary) + all.filter { it != primary }
     }
 
+    internal var testEngineInvoker: ((engine: ActiveAiEngine, systemPrompt: String, userMessage: String) -> String)? = null
+
+    internal fun extractHttpCodeForTest(t: Throwable): Int? = extractHttpCode(t)
+    internal fun recordFailureForTest(engine: ActiveAiEngine, error: Throwable) = recordEngineFailure(engine, error)
+
     private val cooldown = ConcurrentHashMap<String, Long>()
 
     fun clearCooldowns(e: ActiveAiEngine) {
@@ -419,7 +424,9 @@ object AiProviderRouter {
         h: List<Pair<Boolean, String>>,
         temperature: Double = 0.25,
         maxTokens: Int? = null,
-    ): String = when (e) {
+    ): String {
+        testEngineInvoker?.let { return it(e, sys, msg) }
+        return when (e) {
         ActiveAiEngine.GEMINI -> rotate(e, c, listOf(sanitizeModelId(c.geminiModel, GEMINI_FREE_MODELS.first())) + GEMINI_FREE_MODELS) {
             callGemini(it, sys, msg, h, temperature, maxTokens)
         }

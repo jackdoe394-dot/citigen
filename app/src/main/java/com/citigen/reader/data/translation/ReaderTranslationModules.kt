@@ -719,7 +719,23 @@ class TranslationModuleRouter(
             } catch (ce: CancellationException) { throw ce } catch (t: Throwable) { Result.failure(t) }
             res.fold(
                 onSuccess = { o -> return Result.success(TranslationOutput(o.text, o.providerModule ?: module, attempts, o.providerLabel)) },
-                onFailure = { e -> lastError = e; attempts += "${p.label}: ${e.message ?: "failed"}"; logTranslationFailure(p.label, e) },
+                onFailure = { e ->
+                    lastError = e
+                    attempts += "${p.label}: ${e.message ?: "failed"}"
+                    logTranslationFailure(p.label, e)
+                    val mappedEngine = when (module) {
+                        TranslationModule.GEMINI -> ActiveAiEngine.GEMINI
+                        TranslationModule.GROQ -> ActiveAiEngine.GROQ
+                        TranslationModule.OPENROUTER -> ActiveAiEngine.OPENROUTER
+                        TranslationModule.CLOUDFLARE_WORKERS_AI -> ActiveAiEngine.CLOUDFLARE
+                        TranslationModule.NVIDIA_NIM -> ActiveAiEngine.NVIDIA_NIM
+                        TranslationModule.KILO_FREE -> ActiveAiEngine.KILO_FREE
+                        else -> null
+                    }
+                    if (mappedEngine != null) {
+                        AiProviderRouter.recordFailureForTest(mappedEngine, e)
+                    }
+                },
             )
         }
         return Result.failure(lastError ?: IllegalStateException("No translation module is available"))
