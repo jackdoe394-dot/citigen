@@ -162,6 +162,7 @@ dependencies {
     ksp("androidx.room:room-compiler:2.8.5")
     androidTestImplementation("androidx.room:room-testing:2.8.5")
     androidTestImplementation("androidx.test.ext:junit:1.2.1")
+    testImplementation("junit:junit:4.13.2")
 
     implementation("org.jsoup:jsoup:1.18.3")
     // Pure-Kotlin PDF engine. Used for page geometry, text layer, links and a

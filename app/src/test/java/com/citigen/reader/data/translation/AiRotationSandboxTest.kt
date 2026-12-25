@@ -20,7 +20,7 @@ class AiRotationSandboxTest {
     }
 
     @Test
-    fun test50PageRotationSandbox() = runBlocking {
+    fun test50PageRotationSandbox(): Unit = runBlocking {
         val config = AiRoutingConfig(
             geminiApiKey = "k1",
             groqApiKey = "k2",
