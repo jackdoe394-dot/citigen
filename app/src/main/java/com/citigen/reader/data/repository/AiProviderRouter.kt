@@ -350,7 +350,7 @@ object AiProviderRouter {
         return if (primary == ActiveAiEngine.NONE) all else listOf(primary) + all.filter { it != primary }
     }
 
-    internal var testEngineInvoker: ((engine: ActiveAiEngine, systemPrompt: String, userMessage: String) -> String)? = null
+    internal var testEngineInvoker: ((engine: ActiveAiEngine, model: String, systemPrompt: String, userMessage: String) -> String)? = null
 
     internal fun extractHttpCodeForTest(t: Throwable): Int? = extractHttpCode(t)
     internal fun recordFailureForTest(engine: ActiveAiEngine, error: Throwable) = recordEngineFailure(engine, error)
@@ -425,25 +425,28 @@ object AiProviderRouter {
         temperature: Double = 0.25,
         maxTokens: Int? = null,
     ): String {
-        testEngineInvoker?.let { return it(e, sys, msg) }
         return when (e) {
             ActiveAiEngine.GEMINI -> rotate(e, c, listOf(sanitizeModelId(c.geminiModel, GEMINI_FREE_MODELS.first())) + GEMINI_FREE_MODELS) {
-                callGemini(it, sys, msg, h, temperature, maxTokens)
+                testEngineInvoker?.invoke(e, it.geminiModel, sys, msg) ?: callGemini(it, sys, msg, h, temperature, maxTokens)
             }
             ActiveAiEngine.OPENROUTER -> rotate(e, c, listOf(sanitizeModelId(c.openRouterModel, OPENROUTER_FREE_MODELS.first())) + OPENROUTER_FREE_MODELS) {
-                callOpenRouter(it, sys, msg, h, temperature, maxTokens)
+                testEngineInvoker?.invoke(e, it.openRouterModel, sys, msg) ?: callOpenRouter(it, sys, msg, h, temperature, maxTokens)
             }
             ActiveAiEngine.GROQ -> rotate(e, c, listOf(sanitizeModelId(c.groqModel, GROQ_FREE_MODELS.first())) + GROQ_FREE_MODELS) {
-                callGroq(it, sys, msg, h, temperature, maxTokens)
+                testEngineInvoker?.invoke(e, it.groqModel, sys, msg) ?: callGroq(it, sys, msg, h, temperature, maxTokens)
             }
             ActiveAiEngine.CLOUDFLARE -> rotate(e, c, listOf(sanitizeModelId(c.cloudflareModel, CLOUDFLARE_FREE_MODELS.first())) + CLOUDFLARE_FREE_MODELS) {
-                callCloudflare(it, sys, msg, h, temperature, maxTokens)
+                testEngineInvoker?.invoke(e, it.cloudflareModel, sys, msg) ?: callCloudflare(it, sys, msg, h, temperature, maxTokens)
             }
             ActiveAiEngine.NVIDIA_NIM -> rotate(e, c, listOf(sanitizeModelId(c.nvidiaModel, NVIDIA_FREE_MODELS.first())) + NVIDIA_FREE_MODELS) {
-                callNvidiaNim(it, sys, msg, h, temperature, maxTokens)
+                testEngineInvoker?.invoke(e, it.nvidiaModel, sys, msg) ?: callNvidiaNim(it, sys, msg, h, temperature, maxTokens)
             }
-            ActiveAiEngine.KILO_FREE -> callKiloAutoFree(sys, msg, h, temperature, maxTokens)
-            ActiveAiEngine.TINY_MODEL -> TinyModelEngine.chat(c.localModelPath, "general_ai", sys, msg)
+            ActiveAiEngine.KILO_FREE -> {
+                testEngineInvoker?.invoke(e, "kilo-auto/free", sys, msg) ?: callKiloAutoFree(sys, msg, h, temperature, maxTokens)
+            }
+            ActiveAiEngine.TINY_MODEL -> {
+                testEngineInvoker?.invoke(e, c.localModelLabel.ifBlank { "local" }, sys, msg) ?: TinyModelEngine.chat(c.localModelPath, "general_ai", sys, msg)
+            }
             ActiveAiEngine.NONE -> error("No AI engine selected.")
         }
     }
