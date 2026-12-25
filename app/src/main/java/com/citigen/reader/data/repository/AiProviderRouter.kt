@@ -502,7 +502,7 @@ object AiProviderRouter {
         }
         generateCompletion(
             config = config,
-            systemPrompt = "You are a precise literary translator. Translate the user's text into $targetLanguageName. Output ONLY the translation without commentary.",
+            systemPrompt = "Translate the following text from auto-detected language into $targetLanguageName. Output ONLY the translation in $targetLanguageName. Do not keep the source language, do not proofread or normalize the original text, and do not add commentary.",
             userMessage = clean,
             temperature = 0.1,
             maxTokens = 4096,

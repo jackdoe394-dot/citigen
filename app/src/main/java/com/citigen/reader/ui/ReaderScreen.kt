@@ -465,7 +465,7 @@ private fun ReaderScreenContent(
     )
 
     fun translationTargetLabel(): String {
-        val code = state.settings.translation.targetLanguage
+        val code = sideBySideTranslationSettings.targetLanguage
         return if (code.isBlank()) "unspecified" else TranslationLanguages.label(code)
     }
 
@@ -654,11 +654,9 @@ private fun ReaderScreenContent(
         }
     } else null
 
-    LaunchedEffect(translationVisible, state.document, state.currentChapter, state.currentPage) {
+    LaunchedEffect(translationVisible, sideBySideTranslationSettings.sourceLanguage, sideBySideTranslationSettings.targetLanguage, sideBySideTranslationSettings.module, state.document, state.currentChapter, state.currentPage) {
         if (!translationVisible) return@LaunchedEffect
         val document = state.document ?: return@LaunchedEffect
-        // A page turn must clear the previous translation before loading the
-        // new page's text; otherwise the old result stays on screen forever.
         viewModel.clearChapterTranslation()
         when (document) {
             is ReaderDocument.Pdf, is ReaderDocument.Djvu -> {
@@ -1500,6 +1498,8 @@ private fun ReaderScreenContent(
                                 perBookTargetLanguage = next.targetLanguage
                             }
                             if (next.module != current.module ||
+                                next.sourceLanguage != current.sourceLanguage ||
+                                next.targetLanguage != current.targetLanguage ||
                                 next.geminiKey != current.geminiKey ||
                                 next.geminiModel != current.geminiModel ||
                                 next.groqKey != current.groqKey ||
@@ -1508,10 +1508,13 @@ private fun ReaderScreenContent(
                                 next.cloudflareToken != current.cloudflareToken ||
                                 next.cloudflareModel != current.cloudflareModel
                             ) {
+                                viewModel.clearChapterTranslation()
                                 settingsRepository.updateTranslation { global ->
                                     val applied = transform(global)
                                     global.copy(
                                         module = applied.module,
+                                        sourceLanguage = applied.sourceLanguage,
+                                        targetLanguage = applied.targetLanguage,
                                         geminiKey = applied.geminiKey,
                                         geminiModel = applied.geminiModel,
                                         groqKey = applied.groqKey,
@@ -2484,8 +2487,8 @@ fun SideBySideTranslationView(
                 Box {
                     TextButton(onClick = { sourceMenuExpanded = true }) {
                         Text(
-                            if (translationSettings.sourceLanguage.isBlank()) {
-                                "Choose source"
+                            if (translationSettings.sourceLanguage.isBlank() || translationSettings.sourceLanguage == "auto") {
+                                "From: Detect"
                             } else {
                                 "From: ${TranslationLanguages.label(translationSettings.sourceLanguage)}"
                             },
@@ -2495,10 +2498,7 @@ fun SideBySideTranslationView(
                         expanded = sourceMenuExpanded,
                         onDismissRequest = { sourceMenuExpanded = false },
                     ) {
-                        val sourceOptions = listOf(
-                            com.citigen.reader.data.translation.TranslationLanguage("", "Choose source"),
-                        ) + TranslationLanguages.options
-                        sourceOptions.forEach { language ->
+                        TranslationLanguages.options.forEach { language ->
                             DropdownMenuItem(
                                 text = { Text(language.label) },
                                 onClick = {

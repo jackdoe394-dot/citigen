@@ -100,7 +100,7 @@ object TranslationLanguages {
     fun label(code: String): String = options.firstOrNull { it.code == code }?.label ?: code
 
     fun resolve(code: String): String = when (code) {
-        "auto" -> Locale.getDefault().language.lowercase(Locale.ROOT).takeIf { it in codes() } ?: "en"
+        "auto" -> "auto"
         else -> code
     }
 
@@ -129,9 +129,23 @@ object TranslationLanguages {
 
     /** A human-readable target name for providers that want prose, not a code. */
     fun targetPrompt(target: String): String {
+        val resolvedCode = resolve(target)
+        if (resolvedCode == "auto") return "auto-detected language"
+        val known = options.firstOrNull { it.code == resolvedCode }?.label
+        if (known != null) return known
         when (target.trim().lowercase(Locale.ROOT)) {
             "english", "en" -> return "English"
             "romanian", "ro", "română" -> return "Romanian"
+            "french", "fr" -> return "French"
+            "german", "de" -> return "German"
+            "spanish", "es" -> return "Spanish"
+            "italian", "it" -> return "Italian"
+            "portuguese", "pt" -> return "Portuguese"
+            "russian", "ru" -> return "Russian"
+            "turkish", "tr" -> return "Turkish"
+            "chinese", "zh" -> return "Chinese"
+            "japanese", "ja" -> return "Japanese"
+            "korean", "ko" -> return "Korean"
         }
         val labelled = label(target)
         return if (labelled != target) labelled else target
@@ -160,10 +174,10 @@ class MyMemoryTranslationModule(
             if (cleaned.isEmpty()) {
                 return@withContext Result.failure(IllegalArgumentException("Text is empty"))
             }
-            val source = TranslationLanguages.resolve(sourceLang)
+            val source = if (sourceLang.isBlank()) "auto" else sourceLang
             val target = TranslationLanguages.resolve(targetLang)
-            if (source == target) {
-                return@withContext Result.success(TranslationResponse(cleaned, label))
+            if (source != "auto" && source == target) {
+                return@withContext Result.failure(IllegalArgumentException("Source and target languages are the same."))
             }
 
             runCatching {
@@ -178,11 +192,12 @@ class MyMemoryTranslationModule(
         }
 
     private fun fetchChunk(chunk: String, source: String, target: String): String {
+        val langPair = if (source == "auto" || source.isBlank()) "autodetect|$target" else "$source|$target"
         val query = buildString {
             append("https://api.mymemory.translated.net/get?q=")
             append(encode(chunk))
             append("&langpair=")
-            append(encode("$source|$target"))
+            append(encode(langPair))
         }
         val connection = URL(query).openConnection() as HttpURLConnection
         connection.requestMethod = "GET"
@@ -279,17 +294,16 @@ class LocalAiTranslationModule(
             require(ai.localModelPath.isNotBlank()) {
                 "Choose an installed TinyModel for the AI assistant in Settings."
             }
-            val source = TranslationLanguages.label(TranslationLanguages.resolve(sourceLang))
-            val target = TranslationLanguages.label(TranslationLanguages.resolve(targetLang))
+            val source = TranslationLanguages.targetPrompt(sourceLang)
+            val target = TranslationLanguages.targetPrompt(targetLang)
             val user = buildString {
-                append("Translate faithfully from $source into $target. ")
-                append("Keep exact paragraph and line breaks, dialogue, quotation marks and punctuation. ")
-                append("Return only the translation.\n\n")
+                append("Translate the following text from $source into $target. ")
+                append("Output ONLY the translation in $target. Do not keep the source language, do not proofread or normalize the original text, and do not add commentary.\n\n")
                 append(text)
             }
             TinyModelEngine.complete(
                 ai.localModelPath,
-                "You are a careful literary translator.",
+                "You are a precise translation engine.",
                 user,
             )
         }.map { TranslationResponse(it, label) }
@@ -316,12 +330,10 @@ class GeminiTranslationModule(
                 "gemini-3.5-flash-lite",
             )
             val target = TranslationLanguages.targetPrompt(targetLang)
-            val source = TranslationLanguages.label(TranslationLanguages.resolve(sourceLang))
+            val source = TranslationLanguages.targetPrompt(sourceLang)
             val prompt = buildString {
-                append("Translate faithfully into $target. Keep the exact paragraph and line breaks. ")
-                append("Preserve dialogue, quotation marks, punctuation, italics emphasis and speaker turns. ")
-                append("Do not merge or reorder paragraphs. Return only the translation.\n\n")
-                append("Source language: $source\n\n")
+                append("Translate the following text from $source into $target. ")
+                append("Output ONLY the translation in $target. Do not keep the source language, do not proofread or normalize the original text, and do not add commentary.\n\n")
                 append(text.take(12_000))
             }
             val body = JSONObject().apply {
@@ -335,7 +347,7 @@ class GeminiTranslationModule(
                 )
                 put(
                     "generationConfig",
-                    JSONObject().put("temperature", 0).put("maxOutputTokens", 4096),
+                    JSONObject().put("temperature", 0.1).put("maxOutputTokens", 4096),
                 )
             }
             val connection = URL(
@@ -422,6 +434,7 @@ class GroqTranslationModule(
                 request = ChatCompletionRequest(
                     model = sanitizeModelId(model, "openai/gpt-oss-120b"),
                     messages = buildChatTranslationMessages(cleaned, sourceLang, targetLang),
+                    temperature = 0.1,
                     maxTokens = 4096,
                 ),
             )
@@ -480,6 +493,7 @@ class CloudflareWorkersAiTranslationModule(
                     request = ChatCompletionRequest(
                         model = sanitizeModelId(model, "@cf/zai-org/glm-4.7-flash"),
                         messages = buildChatTranslationMessages(cleaned, sourceLang, targetLang),
+                        temperature = 0.1,
                         maxTokens = 4096,
                         reasoningEffort = "low",
                         enableThinking = false,
@@ -506,14 +520,14 @@ private fun buildChatTranslationMessages(
     sourceLang: String,
     targetLang: String,
 ): List<ChatMessage> {
-    val source = TranslationLanguages.label(TranslationLanguages.resolve(sourceLang))
+    val source = TranslationLanguages.targetPrompt(sourceLang)
     val target = TranslationLanguages.targetPrompt(targetLang)
     return listOf(
         ChatMessage(
             role = "system",
-            content = "You are a precise translation engine. Translate the user's text from " +
-                "$source into $target. Preserve tone, formatting and line breaks. " +
-                "Output ONLY the translated text with no commentary or quotes.",
+            content = "Translate the following text from $source into $target. " +
+                "Output ONLY the translation in $target. Do not keep the source language, " +
+                "do not proofread or normalize the original text, and do not add commentary.",
         ),
         ChatMessage(role = "user", content = text.take(12_000)),
     )
@@ -556,6 +570,7 @@ class OpenAiCompatibleTranslationModule(
             request = ChatCompletionRequest(
                 model = chosenModel,
                 messages = buildChatTranslationMessages(cleaned, sourceLang, targetLang),
+                temperature = 0.1,
                 maxTokens = 4096,
             ),
         )
@@ -588,9 +603,9 @@ private class RoutedAiTranslationModule(
     ): Result<TranslationResponse> = withContext(Dispatchers.IO) {
         val cleaned = text.trim()
         if (cleaned.isEmpty()) return@withContext Result.failure(IllegalArgumentException("Text is empty"))
-        val src = TranslationLanguages.label(TranslationLanguages.resolve(sourceLang))
+        val src = TranslationLanguages.targetPrompt(sourceLang)
         val tgt = TranslationLanguages.targetPrompt(targetLang)
-        val sys = "You are a precise literary translator. Translate from $src into $tgt. Preserve paragraph and line breaks, dialogue, punctuation and tone. Output ONLY the translation."
+        val sys = "Translate the following text from $src into $tgt. Output ONLY the translation in $tgt. Do not keep the source language, do not proofread or normalize the original text, and do not add commentary."
         val budget = AiProviderRouter.translationBatchCharBudget(engine).coerceAtLeast(3_000)
         val out = mutableListOf<String>()
         for (chunk in splitChunks(cleaned, budget)) {
@@ -688,7 +703,7 @@ class TranslationModuleRouter(
         if (srcRaw.isBlank()) return Result.failure(IllegalStateException("Choose a source language before translating."))
         if (tgtRaw.isBlank()) return Result.failure(IllegalStateException("Choose a target language before translating."))
         val src = TranslationLanguages.resolve(srcRaw); val tgt = TranslationLanguages.resolve(tgtRaw)
-        if (src == tgt) return Result.failure(IllegalStateException("Source and target languages are the same. Choose a different target language."))
+        if (src != "auto" && src == tgt) return Result.failure(IllegalStateException("Source and target languages are the same. Choose a different target language."))
         return Result.success(src to tgt)
     }
 
@@ -699,10 +714,8 @@ class TranslationModuleRouter(
         val attempts = mutableListOf<String>(); var lastError: Throwable? = null
         for (module in ordered) {
             val p = moduleFor(module, settings)
-            val tgt = TranslationLanguages.targetPrompt(targetLanguageName.ifBlank { targetCode })
             val res = try {
-                val actualTarget = if (module == TranslationModule.MY_MEMORY) targetCode else tgt
-                p.translate(text, sourceCode, actualTarget)
+                p.translate(text, sourceCode, targetCode)
             } catch (ce: CancellationException) { throw ce } catch (t: Throwable) { Result.failure(t) }
             res.fold(
                 onSuccess = { o -> return Result.success(TranslationOutput(o.text, o.providerModule ?: module, attempts, o.providerLabel)) },
