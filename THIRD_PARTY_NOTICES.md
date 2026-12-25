@@ -56,7 +56,7 @@ CITIGEN relies on the following open-source libraries declared in `app/build.gra
 | **Apache POI & Scratchpad** | Apache-2.0 | `org.apache.poi` |
 | **Junrar** | UnRAR License | `com.github.junrar:junrar` |
 | **jchmlib** | LGPL-2.1 | `com.github.chimenchen:jchmlib` |
-| **mobi-api4java** | Open Source | `com.github.csshuai:mobi-api4java` |
+| **mobi-api4java** | Apache-2.0 | `com.github.csshuai:mobi-api4java` |
 | **CommonMark** | BSD-2-Clause | `org.commonmark:commonmark` |
 | **Jsoup** | MIT | `org.jsoup:jsoup` |
 | **Readability4J** | Apache-2.0 | `net.dankito.readability4j:readability4j` |

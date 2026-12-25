@@ -1,3 +1,5 @@
+> **Note:** This is a historical architecture/planning document. See [README.md](README.md) for current features and dependencies.
+
 # CITIGEN — implementation plan
 
 ## Goal

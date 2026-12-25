@@ -27,3 +27,8 @@ See [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) for full dependency attribu
 ## License
 
 Licensed under the **GNU General Public License v3.0 (GPL-3.0)**. See [LICENSE](LICENSE) for details.
+
+## Privacy & Data
+
+- **Online AI Providers:** Cloud AI features are opt-in and require your own API key (stored encrypted locally via `SecretStore`). When used, submitted passages/prompts are sent directly to the configured third-party AI provider under that provider's privacy policy.
+- **Backups & Diagnostics:** Exported backups, notebooks, and diagnostic logs may contain local library metadata, annotations, or device details—store and share them privately.
