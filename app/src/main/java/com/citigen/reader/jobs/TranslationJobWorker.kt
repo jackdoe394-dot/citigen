@@ -9,6 +9,7 @@ import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import com.citigen.reader.CitigenApp
 import com.citigen.reader.data.model.TranslationJob
+import com.citigen.reader.data.model.WholeBookTranslationOptions
 import com.citigen.reader.data.repository.mergeRoutingConfig
 import com.citigen.reader.data.translation.BookTranslationService
 import kotlinx.coroutines.Dispatchers
@@ -132,6 +133,24 @@ fun enqueueTranslationJob(context: Context, jobId: String) {
         ExistingWorkPolicy.KEEP,
         request,
     )
+}
+
+fun enqueueDocumentTranslationWithOptions(context: Context, bookId: String, options: WholeBookTranslationOptions) {
+    val app = CitigenApp.instanceOrNull() ?: return
+    kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.IO).launch {
+        val job = app.translationJobRepository.create(
+            bookId = bookId,
+            mode = options.mode,
+            targetLanguageCode = options.targetLanguageCode,
+            targetLanguageName = options.targetLanguageName,
+            sourceLanguageCode = options.sourceLanguageCode,
+            sourceLanguageName = options.sourceLanguageName,
+            epub = options.epub,
+            engineOverride = options.engineOverride,
+            batchScale = options.batchScale,
+        )
+        enqueueTranslationJob(context, job.id)
+    }
 }
 
 fun cancelTranslationJob(context: Context, jobId: String) {

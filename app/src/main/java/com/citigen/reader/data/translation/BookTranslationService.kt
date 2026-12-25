@@ -12,6 +12,7 @@ import com.citigen.reader.data.repository.TranslationJobRepository
 import com.citigen.reader.data.repository.TranslationModule
 import com.citigen.reader.reader.DocumentParserRegistry
 import com.citigen.reader.reader.OcrEngine
+import com.citigen.reader.reader.OcrPageRenderer
 import com.citigen.reader.reader.OcrTextCache
 import com.citigen.reader.CitigenApp
 import kotlinx.coroutines.CancellationException
@@ -66,7 +67,6 @@ class BookTranslationService(
             val segments = BookSegmentExtractor.extract(document)
             
             // Automatic on-device OCR fallback for scanned PDF/DjVu pages if segments are empty or text is short
-            val context = CitigenApp.instance.applicationContext
             val enhancedSegments = mutableListOf<BookSegment>()
             for ((idx, seg) in segments.withIndex()) {
                 coroutineContext.ensureActive()
@@ -79,7 +79,7 @@ class BookTranslationService(
                         text = cached.text.trim()
                     } else {
                         jobs.setProgress(jobId, segments.size, idx, "Running on-device OCR on page ${pageIdx + 1}…")
-                        val bitmap = com.citigen.reader.reader.OcrPageRenderer.renderPageToBitmap(context, document, pageIdx, 1500)
+                        val bitmap = OcrPageRenderer.render(document, pageIdx, forIndex = false)
                         if (bitmap != null) {
                             val ocrRes = OcrEngine.recognizeWordsBlocking(bitmap)
                             bitmap.recycle()

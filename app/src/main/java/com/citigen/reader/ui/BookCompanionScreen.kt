@@ -100,7 +100,6 @@ fun BookCompanionScreen(
     var inspectedEvidence by remember { mutableStateOf<CitationEvidence?>(null) }
     var epubDialogVisible by remember { mutableStateOf(false) }
     var epubMode by remember { mutableStateOf(TranslationJob.MODE_BILINGUAL) }
-    var epubOutput by remember { mutableStateOf(true) }
     var engineOverride by remember { mutableStateOf("") }
     var batchScale by remember { mutableStateOf(1f) }
     var sourceLang by remember { mutableStateOf(TranslationLanguage("auto", "Detect from device")) }
