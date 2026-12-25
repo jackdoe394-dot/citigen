@@ -140,7 +140,7 @@ fun enqueueTranslationJob(context: Context, jobId: String) {
 fun enqueueDocumentTranslationWithOptions(context: Context, bookId: String, options: WholeBookTranslationOptions) {
     val app = CitigenApp.instanceOrNull() ?: return
     CoroutineScope(Dispatchers.IO).launch {
-        val book = app.libraryRepository.get(bookId) ?: return@launch
+        val book = app.libraryRepository.getBook(bookId) ?: return@launch
         val job = app.translationJobRepository.create(
             book = book,
             mode = options.mode,
