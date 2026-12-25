@@ -25,8 +25,7 @@ android {
         versionCode = ciRun + 10
         versionName = "0.1.$versionCode"
         val b64 = Base64.getEncoder()
-        val defaultUpdaterUrl = "https://github.com/jackdoe394-dot/citigen/releases/latest/download"
-        val updaterUrl = (System.getenv("UPDATER_URL") ?: "").trim().ifEmpty { defaultUpdaterUrl }.trimEnd('/')
+        val updaterUrl = "https://github.com/jackdoe394-dot/citigen/releases/latest/download"
         resValue("string", "citigen_updater_url_b64", b64.encodeToString(updaterUrl.toByteArray()))
         ndk {
             // Some native dependencies (Tesseract, LiteRT) only ship 64-bit
