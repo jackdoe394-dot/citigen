@@ -485,9 +485,9 @@ Box {
             text = {
                 Column(Modifier.verticalScroll(rememberScrollState())) {
                     Text(
-                        "Choose the languages and how the translated book is saved. " +
-                            "EPUB runs in the background and keeps the page alignment.",
+                        "Scanned PDF/DjVu pages are recognized automatically on-device. The finished translation will be saved as an EPUB in your library.",
                         style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                     Spacer(Modifier.height(10.dp))
                     LanguagePicker(
@@ -504,51 +504,23 @@ Box {
                         onSelect = { targetLang = it },
                     )
                     Spacer(Modifier.height(12.dp))
-                    Text("Format", style = MaterialTheme.typography.titleSmall)
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clickable { epubOutput = false }
-                            .padding(vertical = 2.dp),
-                    ) {
-                        RadioButton(selected = !epubOutput, onClick = { epubOutput = false })
-                        Text("Text (shown in the chat)", style = MaterialTheme.typography.bodyMedium)
-                    }
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clickable { epubOutput = true }
-                            .padding(vertical = 2.dp),
-                    ) {
-                        RadioButton(selected = epubOutput, onClick = { epubOutput = true })
-                        Text("EPUB (saved on the library shelf)", style = MaterialTheme.typography.bodyMedium)
-                    }
-
-                    if (epubOutput) {
-                        Spacer(Modifier.height(8.dp))
-                        Text("Alignment", style = MaterialTheme.typography.titleSmall)
-                        listOf(
-                            TranslationJob.MODE_BILINGUAL to
-                                "Bilingual, side by side (original + translation)",
-                            TranslationJob.MODE_TRANSLATION_ONLY to "Translation only",
-                            TranslationJob.MODE_FIXED_LAYOUT to
-                                "Fixed layout with page images (PDF/DjVu/comics)",
-                        ).forEach { (mode, label) ->
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .clickable { epubMode = mode }
-                                    .padding(vertical = 2.dp),
-                            ) {
-                                RadioButton(
-                                    selected = epubMode == mode,
-                                    onClick = { epubMode = mode },
-                                )
-                                Text(label, style = MaterialTheme.typography.bodyMedium)
-                            }
+                    Text("Output Mode", style = MaterialTheme.typography.titleSmall)
+                    listOf(
+                        TranslationJob.MODE_BILINGUAL to "Bilingual (original + translation)",
+                        TranslationJob.MODE_TRANSLATION_ONLY to "Translation only",
+                    ).forEach { (modeVal, modeLabel) ->
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable { epubMode = modeVal }
+                                .padding(vertical = 2.dp),
+                        ) {
+                            RadioButton(
+                                selected = epubMode == modeVal,
+                                onClick = { epubMode = modeVal },
+                            )
+                            Text(modeLabel, style = MaterialTheme.typography.bodyMedium)
                         }
                     }
 
@@ -608,15 +580,11 @@ Box {
                             sourceLanguageCode = sourceCode,
                             sourceLanguageName = sourceName,
                             mode = epubMode,
-                            epub = epubOutput,
+                            epub = true,
                             engineOverride = engineOverride,
                             batchScale = batchScale,
                         )
-                        if (epubOutput) {
-                            onStartEpubTranslation(options)
-                        } else {
-                            onTranslateWholeBook(options)
-                        }
+                        onStartEpubTranslation(options)
                     },
                 ) { Text("Start") }
             },

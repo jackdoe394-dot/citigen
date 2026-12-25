@@ -83,8 +83,11 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
+import androidx.compose.material3.RadioButton
 import com.citigen.reader.data.dictionary.DocumentFormat
 import com.citigen.reader.data.model.BookFormat
+import com.citigen.reader.data.model.TranslationJob
+import com.citigen.reader.data.model.WholeBookTranslationOptions
 import com.citigen.reader.data.repository.AiProvider
 import com.citigen.reader.data.repository.CustomModulesAndVaultStore
 import com.citigen.reader.data.repository.DefinitionQuery
@@ -97,7 +100,7 @@ import com.citigen.reader.data.repository.TranslationSettings
 import com.citigen.reader.data.translation.TranslationLanguages
 import com.citigen.reader.jobs.enqueueDocumentEpub
 import com.citigen.reader.jobs.enqueueDocumentOcrTxt
-import com.citigen.reader.jobs.enqueueDocumentTranslation
+import com.citigen.reader.jobs.enqueueDocumentTranslationWithOptions
 import com.citigen.reader.ui.LocalizedText as Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
@@ -176,7 +179,6 @@ import com.citigen.reader.ui.components.PdfViewerOverlay
 import com.citigen.reader.ui.components.ReaderEdgeBall
 import com.citigen.reader.ui.components.ReaderRadialItem
 import com.citigen.reader.ui.components.ReaderRadialMenu
-import com.citigen.reader.ui.components.ScannedBookConvertDialog
 import com.citigen.reader.ui.components.ScannedOutputFormat
 import com.citigen.reader.ui.components.observePinchZoom
 import com.citigen.reader.ui.components.observeVerticalPageSwipes
@@ -409,6 +411,7 @@ private fun ReaderScreenContent(
     // Languages for one whole-book run only; they are not written back to Settings.
     var exportSourceLanguage by rememberSaveable { mutableStateOf("") }
     var exportTargetLanguage by rememberSaveable { mutableStateOf("") }
+    var exportMode by rememberSaveable { mutableStateOf(TranslationJob.MODE_BILINGUAL) }
     var exportSourceMenuExpanded by remember { mutableStateOf(false) }
     var exportTargetMenuExpanded by remember { mutableStateOf(false) }
     var aiRequiredVisible by rememberSaveable { mutableStateOf(false) }
@@ -985,6 +988,7 @@ private fun ReaderScreenContent(
                                                     ?: TranslationLanguages.codeForName(
                                                         state.settings.ai.targetLanguage,
                                                     )
+                                                exportMode = TranslationJob.MODE_BILINGUAL
                                                 documentExportMode = "translate"
                                                 readerMenuExpanded = false
                                             },
@@ -1268,7 +1272,7 @@ private fun ReaderScreenContent(
                         title = {
                             Text(
                                 when (pendingExportMode) {
-                                    "translate" -> "Translate whole book?"
+                                    "translate" -> "Translate whole book"
                                     "epub" -> "Convert to EPUB?"
                                     else -> "Save a txt file?"
                                 },
@@ -1276,11 +1280,11 @@ private fun ReaderScreenContent(
                         },
                         text = {
                             if (pendingExportMode == "translate") {
-                                Column {
+                                Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
                                     Text(
-                                        "Choose the languages for this translation. The whole readable " +
-                                            "text is translated in the background and saved as a TXT copy " +
-                                            "on your shelf. These choices apply to this run only.",
+                                        "Scanned PDF/DjVu pages are recognized automatically on-device. The finished translation will be saved as an EPUB in your library.",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     )
                                     Spacer(Modifier.height(12.dp))
                                     Row(
@@ -1356,6 +1360,26 @@ private fun ReaderScreenContent(
                                             color = MaterialTheme.colorScheme.error,
                                         )
                                     }
+                                    Spacer(Modifier.height(8.dp))
+                                    Text("Output Mode", style = MaterialTheme.typography.titleSmall)
+                                    listOf(
+                                        TranslationJob.MODE_BILINGUAL to "Bilingual (original + translation)",
+                                        TranslationJob.MODE_TRANSLATION_ONLY to "Translation only",
+                                    ).forEach { (modeVal, modeLabel) ->
+                                        Row(
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .clickable { exportMode = modeVal }
+                                                .padding(vertical = 2.dp),
+                                        ) {
+                                            RadioButton(
+                                                selected = exportMode == modeVal,
+                                                onClick = { exportMode = modeVal },
+                                            )
+                                            Text(modeLabel, style = MaterialTheme.typography.bodyMedium)
+                                        }
+                                    }
                                 }
                             } else if (pendingExportMode == "epub") {
                                 Text(
@@ -1380,11 +1404,18 @@ private fun ReaderScreenContent(
                                         if (!wholeTranslationReady) {
                                             aiRequiredVisible = true
                                         } else {
-                                            enqueueDocumentTranslation(
+                                            val options = WholeBookTranslationOptions(
+                                                targetLanguageCode = exportTargetLanguage,
+                                                targetLanguageName = TranslationLanguages.label(exportTargetLanguage),
+                                                sourceLanguageCode = exportSourceLanguage,
+                                                sourceLanguageName = TranslationLanguages.label(exportSourceLanguage),
+                                                mode = exportMode,
+                                                epub = true,
+                                            )
+                                            enqueueDocumentTranslationWithOptions(
                                                 readerContext,
                                                 state.book!!.id,
-                                                exportTargetLanguage,
-                                                exportSourceLanguage,
+                                                options,
                                             )
                                         }
                                     } else if (pendingExportMode == "epub") {
@@ -1496,84 +1527,6 @@ private fun ReaderScreenContent(
                         offlineAiReady = state.settings.ai.enabled &&
                             state.settings.ai.provider == AiProvider.TINY_MODEL &&
                             state.settings.ai.localModelPath.isNotBlank(),
-                    )
-                }
-                if (state.scannedPrompt) {
-                    // First-open choice for a scanned PDF/DjVu. Dismissing keeps
-                    // the original page images and suppresses the prompt.
-                    ScannedBookConvertDialog(
-                        bookTitle = state.book?.title ?: "Scanned book",
-                        initialIncludeImages = true,
-                        onBuildSearchableText = { viewModel.startOcrBuild() },
-                        onDismiss = { viewModel.declineOcrBuild(true) },
-                        onConfirm = { config ->
-                            viewModel.declineOcrBuild(true)
-                            val bookId = state.book?.id
-                            if (bookId != null) {
-                                when (config.format) {
-                                    ScannedOutputFormat.EPUB -> enqueueDocumentEpub(
-                                        readerContext,
-                                        bookId,
-                                        includeImages = config.includeImages,
-                                    )
-
-                                    ScannedOutputFormat.TXT -> enqueueDocumentOcrTxt(
-                                        readerContext,
-                                        bookId,
-                                        state.settings.translation.targetLanguage
-                                            .ifBlank { state.settings.ai.targetLanguage },
-                                    )
-                                }
-                            }
-                        },
-                    )
-                }
-                // Deliberately no OCR progress window: recognition continues in
-                // the background and the reader stays completely usable.
-                if (state.ocrCompletionVisible) {
-                    val docxBookId = state.ocrResultBookId
-                    val txtBookId = state.ocrResultTxtBookId
-                    AlertDialog(
-                        onDismissRequest = viewModel::dismissOcrCompletion,
-                        title = { Text("OCR finished") },
-                        text = {
-                            Text(
-                                buildString {
-                                    append("Recognized text from ${state.ocrResultPages} pages. ")
-                                    if (docxBookId != null && txtBookId != null) {
-                                        append("DOCX and TXT copies were saved to your library. ")
-                                    } else {
-                                        append("Some exported copies could not be saved. ")
-                                    }
-                                    append("Would you like to open one now?")
-                                },
-                            )
-                        },
-                        confirmButton = {
-                            TextButton(onClick = {
-                                ocrTextResultVisible = true
-                                viewModel.hideOcrCompletion()
-                            }) { Text("View OCR text") }
-                        },
-                        dismissButton = {
-                            Column(horizontalAlignment = Alignment.End) {
-                                if (docxBookId != null) {
-                                    TextButton(onClick = {
-                                        viewModel.hideOcrCompletion()
-                                        onOpenBook(docxBookId)
-                                    }) { Text("Open DOCX") }
-                                }
-                                if (txtBookId != null) {
-                                    TextButton(onClick = {
-                                        viewModel.hideOcrCompletion()
-                                        onOpenBook(txtBookId)
-                                    }) { Text("Open TXT") }
-                                }
-                                TextButton(onClick = viewModel::dismissOcrCompletion) {
-                                    Text("Not now")
-                                }
-                            }
-                        },
                     )
                 }
                 if (ocrTextResultVisible && state.ocrResultText != null) {
@@ -2155,21 +2108,6 @@ private fun ReaderBottomBar(
                     ) {
                         TextButton(onClick = onSelectText) { Text("Select page") }
                         TextButton(onClick = onOpenOcrView) { Text("Page+text OCR") }
-                    }
-                }
-
-                if (state.scannedDocument &&
-                    (document is ReaderDocument.Pdf || document is ReaderDocument.Djvu)
-                ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.Center,
-                    ) {
-                        TextButton(
-                            onClick = viewModel::showOcrPrompt,
-                            enabled = !state.ocrBuilding,
-                        ) { Text("Start OCR") }
                     }
                 }
 

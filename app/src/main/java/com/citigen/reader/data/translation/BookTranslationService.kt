@@ -11,6 +11,9 @@ import com.citigen.reader.data.repository.LibraryRepository
 import com.citigen.reader.data.repository.TranslationJobRepository
 import com.citigen.reader.data.repository.TranslationModule
 import com.citigen.reader.reader.DocumentParserRegistry
+import com.citigen.reader.reader.OcrEngine
+import com.citigen.reader.reader.OcrTextCache
+import com.citigen.reader.CitigenApp
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.delay
@@ -61,10 +64,41 @@ class BookTranslationService(
             jobs.setStatus(jobId, TranslationJob.STATUS_RUNNING, "Preparing book…")
             val document = parsers.get(book.format).parse(source, source.name)
             val segments = BookSegmentExtractor.extract(document)
-            if (segments.isEmpty()) {
+            
+            // Automatic on-device OCR fallback for scanned PDF/DjVu pages if segments are empty or text is short
+            val context = CitigenApp.instance.applicationContext
+            val enhancedSegments = mutableListOf<BookSegment>()
+            for ((idx, seg) in segments.withIndex()) {
+                coroutineContext.ensureActive()
+                var text = seg.text.trim()
+                if (text.length < 20 && (document is com.citigen.reader.reader.ReaderDocument.Pdf || document is com.citigen.reader.reader.ReaderDocument.Djvu)) {
+                    val pageIdx = seg.id.substringAfterLast("-", "0").toIntOrNull() ?: idx
+                    val cacheKey = "ocr-pdf-${document.hashCode()}-$pageIdx"
+                    val cached = OcrTextCache.readPage(cacheKey)
+                    if (cached != null && cached.text.trim().length >= 20) {
+                        text = cached.text.trim()
+                    } else {
+                        jobs.setProgress(jobId, segments.size, idx, "Running on-device OCR on page ${pageIdx + 1}…")
+                        val bitmap = com.citigen.reader.reader.OcrPageRenderer.renderPageToBitmap(context, document, pageIdx, 1500)
+                        if (bitmap != null) {
+                            val ocrRes = OcrEngine.recognizeWordsBlocking(bitmap)
+                            bitmap.recycle()
+                            if (ocrRes.text.trim().length >= 20) {
+                                text = ocrRes.text.trim()
+                                OcrTextCache.writePage(cacheKey, ocrRes)
+                            }
+                        }
+                    }
+                }
+                if (text.isNotBlank()) {
+                    enhancedSegments += seg.copy(text = text)
+                }
+            }
+
+            if (enhancedSegments.isEmpty()) {
                 return fail(
                     jobId,
-                    "No readable text was found. Build the OCR text layer first for scanned pages.",
+                    "No readable text was found even after automated OCR.",
                 )
             }
 
@@ -73,8 +107,8 @@ class BookTranslationService(
             )
             val checkpoint = jobs.loadCheckpoint(jobId, fingerprint)
             val translated = HashMap<String, String>(checkpoint)
-            var done = segments.count { checkpoint.containsKey(it.id) }
-            jobs.setProgress(jobId, segments.size, done, "$done of ${segments.size} translated")
+            var done = enhancedSegments.count { checkpoint.containsKey(it.id) }
+            jobs.setProgress(jobId, enhancedSegments.size, done, "$done of ${enhancedSegments.size} translated")
 
             val config = configProvider()
             val useMyMemory = job.engineOverride == WholeBookTranslationOptions.ENGINE_MY_MEMORY
@@ -106,7 +140,7 @@ class BookTranslationService(
                 AiProviderRouter.mapInterBatchDelayMs(engine)
             }
 
-            val pending = segments.filter { it.id !in checkpoint }
+            val pending = enhancedSegments.filter { it.id !in checkpoint }
             val batches = batchSegments(pending, budget)
             var keptOriginal = 0
 
@@ -138,9 +172,9 @@ class BookTranslationService(
                         done += result.translations.size
                         jobs.setProgress(
                             jobId,
-                            segments.size,
+                            enhancedSegments.size,
                             done,
-                            "$done of ${segments.size} translated",
+                            "$done of ${enhancedSegments.size} translated",
                         )
                     }
                     BatchOutcome.Quota -> {
@@ -172,13 +206,13 @@ class BookTranslationService(
             TranslatedEpubBuilder.build(
                 book = book,
                 document = document,
-                segments = segments,
+                segments = enhancedSegments,
                 translations = translated,
                 mode = job.mode,
                 language = job.targetLanguageCode.ifBlank { "en" },
                 output = output,
                 onProgress = { page, total ->
-                    jobs.setProgress(jobId, segments.size, done, "Building page $page of $total")
+                    jobs.setProgress(jobId, enhancedSegments.size, done, "Building page $page of $total")
                 },
             )
 
