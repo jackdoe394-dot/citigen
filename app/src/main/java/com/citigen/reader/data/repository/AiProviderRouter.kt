@@ -230,10 +230,10 @@ object AiProviderRouter {
         temperature: Double = 0.25,
         maxTokens: Int? = null,
     ): Result<String> = withContext(Dispatchers.IO) {
-        config.preferredEngine?.let { chosen ->
-            return@withContext generateCompletionForEngine(chosen, config, systemPrompt, userMessage, history, temperature, maxTokens)
-        }
-        val order = AiCircuitBreaker.prioritize(engineOrder(config))
+        val baseOrder = AiCircuitBreaker.prioritize(engineOrder(config))
+        val order = config.preferredEngine?.let { chosen ->
+            if (isConfigured(chosen, config)) listOf(chosen) + baseOrder.filterNot { it == chosen } else baseOrder
+        } ?: baseOrder
         if (order.isEmpty()) {
             return@withContext Result.failure(
                 IllegalStateException(
@@ -267,13 +267,10 @@ object AiProviderRouter {
         temperature: Double = 0.25,
         maxTokens: Int? = null,
     ): Result<Pair<ActiveAiEngine, String>> = withContext(Dispatchers.IO) {
-        config.preferredEngine?.let { chosen ->
-            val res = generateCompletionForEngine(
-                chosen, config, systemPrompt, userMessage, history, temperature, maxTokens,
-            )
-            return@withContext res.map { chosen to it }
-        }
-        val order = AiCircuitBreaker.prioritize(engineOrder(config))
+        val baseOrder = AiCircuitBreaker.prioritize(engineOrder(config))
+        val order = config.preferredEngine?.let { chosen ->
+            if (isConfigured(chosen, config)) listOf(chosen) + baseOrder.filterNot { it == chosen } else baseOrder
+        } ?: baseOrder
         if (order.isEmpty()) {
             return@withContext Result.failure(
                 IllegalStateException(
