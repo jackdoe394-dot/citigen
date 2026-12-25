@@ -36,3 +36,38 @@ CITIGEN adaptations inspired by Liseur:
 
 ReadEra is a proprietary application; only publicly documented behavior was
 used as inspiration. No ReadEra source code was available or copied.
+
+---
+
+## Open-Source Dependencies
+
+CITIGEN relies on the following open-source libraries declared in `app/build.gradle.kts`. Full license texts are available at each upstream project repository.
+
+| Component | License | Artifact / Source |
+| :--- | :--- | :--- |
+| **AndroidX, Jetpack Compose, Room, WorkManager, DataStore, Media3, WebKit** | Apache-2.0 | `androidx.*` |
+| **Kotlin Coroutines & Serialization** | Apache-2.0 | `org.jetbrains.kotlinx` |
+| **Readium Kotlin Toolkit** | BSD-3-Clause | `org.readium.kotlin-toolkit` |
+| **DjVuLibre (axet)** | GPL-2.0-or-later | `com.github.axet:djvulibre` |
+| **PDFium / Ahmer PDF Viewer** | Apache-2.0 / BSD-3-Clause | `io.github.ahmerafzal1:ahmer-pdfium`, `ahmer-pdfviewer` |
+| **KitePDF** | Apache-2.0 | `io.github.yuroyami:kitepdf-pdf` |
+| **Tesseract Android** | Apache-2.0 | `dev.ffmpegkit-maintained:tesseract-android` |
+| **LiteRT-LM Android** | Apache-2.0 | `com.google.ai.edge.litertlm:litertlm-android` |
+| **Apache POI & Scratchpad** | Apache-2.0 | `org.apache.poi` |
+| **Junrar** | UnRAR License | `com.github.junrar:junrar` |
+| **jchmlib** | LGPL-2.1 | `com.github.chimenchen:jchmlib` |
+| **mobi-api4java** | Open Source | `com.github.csshuai:mobi-api4java` |
+| **CommonMark** | BSD-2-Clause | `org.commonmark:commonmark` |
+| **Jsoup** | MIT | `org.jsoup:jsoup` |
+| **Readability4J** | Apache-2.0 | `net.dankito.readability4j:readability4j` |
+| **RSS-Parser** | Apache-2.0 | `com.prof18.rssparser:rssparser` |
+| **OkHttp** | Apache-2.0 | `com.squareup.okhttp3:okhttp` |
+| **Coil Compose** | Apache-2.0 | `io.coil-kt:coil-compose` |
+| **PageCurl** | Apache-2.0 | `io.github.oleksandrbalan:pagecurl` |
+| **Material Color Utilities** | Apache-2.0 | `com.materialkolor:material-color-utilities` |
+| **Apache Commons Compress** | Apache-2.0 | `org.apache.commons:commons-compress` |
+| **XZ for Java** | 0BSD / Public Domain | `org.tukaani:xz` |
+
+## GPL-3.0 Compliance
+
+Because CITIGEN integrates GPL-licensed components (including DjVuLibre), this repository is distributed under the **GNU General Public License v3.0** (see `LICENSE`).

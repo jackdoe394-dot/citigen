@@ -1,32 +1,29 @@
 # CITIGEN
 
-Native Android document reader built with Kotlin and Jetpack Compose. It imports local `txt`, `doc`, `docx`, `html`, `pdf`, `epub` and `djvu` files, keeps them in a Room-backed library, and provides a reader with contents, bookmarks, search and display settings.
+Native Android e-book and document reader built with Kotlin and Jetpack Compose.
 
-Legacy `.doc` and `.djvu` are recognized but currently show a "not implemented yet" message. See [PLAN.md](PLAN.md) for the full roadmap and current limitations.
+## Features
 
-## Open in Android Studio
+- **Document & E-book Support:** Local import via Android Storage Access Framework (SAF) and "Open with" intents, backed by a Room library with reading progress, search, bookmarks, and table-of-contents navigation.
+- **Format Engines:** EPUB (Readium Kotlin Toolkit), PDF (PDFium / KitePDF), DjVu (DjVuLibre), DOC/DOCX (Apache POI), CHM, MOBI, HTML/Markdown, archive extraction, and OCR (Tesseract).
+- **Reader Customization:** Themes, font sizing, line height, typography controls, page-curl support, and text-to-speech / media playback.
+- **AI Assistance:** Multi-provider cloud AI rotation pipeline (Bring Your Own API Key, encrypted locally via `SecretStore`) and on-device LiteRT-LM integration.
+- **Keyless Auto-Updater:** Checks public GitHub Releases (`latest.json` and `latest.apk`) directly with no embedded secrets.
 
-1. Open this folder in Android Studio (Ladybug or newer).
-2. Sync Gradle.
-3. Run the `app` configuration on an API 26+ device/emulator.
+## Build from Source
 
-Android Studio will generate the Gradle wrapper on first sync if it is missing. From a desktop terminal with Gradle and a JDK installed, `gradle :app:installDebug` also works.
+1. Open this repository in Android Studio (or build from the command line with a JDK installed).
+2. Sync Gradle and run `./gradlew :app:installDebug` (or `:app:assembleRelease`) on an Android API 26+ device or emulator.
+3. Run unit tests with `./gradlew :app:testDebugUnitTest`.
 
-## Current features
+## Main Dependencies
 
-- SAF file import and "Open with" intent handling.
-- Library with progress, chapter/page counts and delete.
-- TXT / HTML / DOCX / EPUB text reading with chapter navigation.
-- PDF page rendering and navigation via `PdfRenderer`.
-- Search, bookmarks, TOC drawer.
-- Light/dark/system/sepia themes, font size, line height, serif/sans font.
-- Basic text-to-speech.
+- Jetpack Compose (`compose-bom:2026.06.00`), Room `2.8.5` with KSP, WorkManager `2.12.0`, DataStore `1.1.7`, Media3 `1.3.1`
+- Readium Kotlin Toolkit `3.0.0`, PDFium (`ahmer-pdfium` / `kitepdf-pdf`), DjVuLibre, Tesseract Android `5.5.0`
+- LiteRT-LM Android `0.18.0`, OkHttp `4.12.0`, Coil `2.7.0`, Jsoup `1.18.3`, Apache POI `5.2.5`
 
-## Main dependencies
+See [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) for full dependency attributions and notices.
 
-- Kotlin 2.0.20, AGP 8.6.1, Compose BOM 2024.09.02
-- Room 2.6.1 with KSP
-- Jsoup 1.18.1
-- Android `PdfRenderer`
+## License
 
-Detailed architecture and phase plan: [PLAN.md](PLAN.md).
+Licensed under the **GNU General Public License v3.0 (GPL-3.0)**. See [LICENSE](LICENSE) for details.
