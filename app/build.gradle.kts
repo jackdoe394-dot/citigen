@@ -13,6 +13,10 @@ android {
     namespace = "com.citigen.reader"
     compileSdk = 36
 
+    testOptions {
+        unitTests.isReturnDefaultValues = true
+    }
+
     defaultConfig {
         applicationId = "com.citigen.reader"
         minSdk = 26
