@@ -32,13 +32,13 @@ object NewsArticleMerge {
             if (ra != rb) parent[maxOf(ra, rb)] = minOf(ra, rb)
         }
 
-        val byUrl = HashMap<Pair<String, String>, Int>()
+        val byUrl = HashMap<String, Int>()
         val byTitle = HashMap<String, MutableList<Int>>()
-        val buckets = HashMap<Pair<String, String>, MutableList<Int>>()
+        val buckets = HashMap<String, MutableList<Int>>()
         candidates.forEachIndexed { index, article ->
             val urlKey = NewsUrlNormalizer.key(article.articleUrl)
             if (urlKey.isNotBlank()) {
-                byUrl.putIfAbsent(article.newspaperId to urlKey, index)?.let { union(it, index) }
+                byUrl.putIfAbsent(urlKey, index)?.let { union(it, index) }
             }
             val titleKey = newsTitleKey(article.title)
             if (titleKey.isNotBlank()) {
@@ -46,7 +46,7 @@ object NewsArticleMerge {
                 exactTitles.firstOrNull { canMergeByTitle(candidates[it], article) }
                     ?.let { union(it, index) }
                 exactTitles.add(index)
-                buckets.getOrPut(article.newspaperId to titleKey.substringBefore(' ')) { mutableListOf() }.add(index)
+                val toks = titleKey.split(' '); listOfNotNull(toks.firstOrNull(), toks.maxByOrNull { it.length }).distinct().forEach { t -> if (t.isNotBlank()) buckets.getOrPut(t) { mutableListOf() }.add(index) }
             }
         }
 
@@ -61,7 +61,7 @@ object NewsArticleMerge {
                     val secondTime = second.publishedAtEpochMs.takeIf { it > 0 }
                         ?: second.fetchedAtEpochMs
                     if (kotlin.math.abs(firstTime - secondTime) > 3 * 86_400_000L) continue
-                    if (first.newspaperId == second.newspaperId && similar(first.title, second.title)) union(indices[a], indices[b])
+                    val same = first.newspaperId == second.newspaperId || NewsUrlNormalizer.host(first.articleUrl).let { h -> h.isNotBlank() && h.equals(NewsUrlNormalizer.host(second.articleUrl), true) }; if ((same && similar(first.title, second.title)) || (!same && kotlin.math.abs(firstTime - secondTime) <= 2 * 86_400_000L && similar(first.title, second.title))) union(indices[a], indices[b])
                 }
             }
         }
@@ -112,7 +112,6 @@ object NewsArticleMerge {
 
     /** Exact headlines only merge when they are recent and plausibly the same story. */
     private fun canMergeByTitle(first: NewsArticleItem, second: NewsArticleItem): Boolean {
-        if (first.newspaperId != second.newspaperId) return false
         val firstTime = first.publishedAtEpochMs.takeIf { it > 0 } ?: first.fetchedAtEpochMs
         val secondTime = second.publishedAtEpochMs.takeIf { it > 0 } ?: second.fetchedAtEpochMs
         if (kotlin.math.abs(firstTime - secondTime) > 3 * 86_400_000L) return false

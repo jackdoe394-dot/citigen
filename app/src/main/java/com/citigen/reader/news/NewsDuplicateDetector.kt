@@ -47,8 +47,7 @@ object NewsDuplicateDetector {
             if (titleKey.isNotBlank()) {
                 val previous = byTitle.putIfAbsent(titleKey, index)
                 if (previous != null) union(previous, index)
-                val bucket = titleKey.split(' ').firstOrNull().orEmpty()
-                buckets.getOrPut(bucket) { mutableListOf() }.add(index)
+                val toks = titleKey.split(' '); listOfNotNull(toks.firstOrNull(), toks.maxByOrNull { it.length }).distinct().forEach { t -> if (t.isNotBlank()) buckets.getOrPut(t) { mutableListOf() }.add(index) }
             }
         }
 

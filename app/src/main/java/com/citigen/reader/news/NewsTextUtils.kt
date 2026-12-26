@@ -1,6 +1,8 @@
 package com.citigen.reader.news
 
 import org.jsoup.Jsoup
+import org.jsoup.parser.Parser
+import java.text.Normalizer
 import java.util.Locale
 
 /** Shared whitespace matcher; avoid allocating one per article/paragraph. */
@@ -18,8 +20,7 @@ fun cleanNewsText(value: String?): String {
     val decoded = if (value.contains('<')) {
         Jsoup.parse(value).text()
     } else {
-        value.replace("&nbsp;", " ").replace("&amp;", "&")
-            .replace("&quot;", "\"").replace("&#39;", "'")
+        Parser.unescapeEntities(value, false).replace('\u00A0', ' ')
     }
     return decoded
         .replace(Regex("""\s+([,.;:!?])"""), "$1")
@@ -31,8 +32,8 @@ fun cleanNewsText(value: String?): String {
 
 /** Lowercase lexical tokens, without boilerplate words. */
 fun newsTokens(value: String?): List<String> {
-    val words = Regex("""[a-z0-9]+""")
-        .findAll((value ?: "").lowercase(Locale.ROOT))
+    val folded = Normalizer.normalize(cleanNewsText(value), Normalizer.Form.NFD).replace(Regex("\\p{InCombiningDiacriticalMarks}+"), "").lowercase(Locale.ROOT)
+    val words = Regex("""[\\p{L}\\p{Nd}]+""").findAll(folded)
         .map { it.value }
         .filter { it.length > 2 && it !in STOP_WORDS }
         .toList()
@@ -40,8 +41,10 @@ fun newsTokens(value: String?): List<String> {
 }
 
 /** Stable comparison key for exact and near-duplicate headlines. */
-fun newsTitleKey(value: String?): String =
-    newsTokens(value).take(14).joinToString(" ")
+fun newsTitleKey(value: String?): String {
+    val clean = cleanNewsText(value).replace(Regex("""^(?:live|video|foto|breaking|update|exclusiv)\\s*[:|-]\\s*""", RegexOption.IGNORE_CASE), "").replace(Regex("""\\s+(?:\\||-|–|—)\\s+[^|–—-]{2,40}$"""), "")
+    return newsTokens(clean.ifBlank { value }).take(14).joinToString(" ")
+}
 
 /** Character trigrams used to catch lightly edited syndicated headlines. */
 fun newsTrigrams(value: String?): Set<String> {
