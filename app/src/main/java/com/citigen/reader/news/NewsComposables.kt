@@ -1068,7 +1068,7 @@ fun NewspapersSearchScreen(
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth(),
                     )
-                    Spacer(modifier = Modifier.height(if (isWideScreen) 6.dp else 2.dp))
+                    Spacer(modifier = Modifier.height(6.dp))
                     val failingTotal = state.newspapers.count { it.consecutiveFailures > 0 }
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
