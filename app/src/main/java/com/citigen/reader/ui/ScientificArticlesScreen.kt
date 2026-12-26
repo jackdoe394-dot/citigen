@@ -368,7 +368,7 @@ private fun ResultsPane(
                 }
             }
             LazyColumn(modifier = modifier, state = listState, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                items(items = visibleResults, key = { it.id }) { article ->
+                items(items = visibleResults.distinctBy { it.id }, key = { it.id }) { article ->
                     ArticleItem(article = article, viewModel = viewModel, state = state, openWeb = openWeb, onCite = onCite, onSnowball = onSnowball)
                 }
             }

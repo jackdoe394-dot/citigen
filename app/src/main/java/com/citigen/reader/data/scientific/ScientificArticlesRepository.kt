@@ -1207,7 +1207,7 @@ class ScientificArticlesRepository(context: Context) {
                 },
                 journal = "PubChem compound",
             )
-        }
+        }.distinctBy { it.id }
     }
 
     private suspend fun pubChemCid(name: String): Int? {

@@ -150,7 +150,7 @@ fun SnowballSheet(
                             .fillMaxWidth()
                             .heightIn(max = 460.dp),
                     ) {
-                        items(activeList, key = { it.id }) { item ->
+                        items(activeList.distinctBy { it.id }, key = { it.id }) { item ->
                             SnowballArticleCard(
                                 article = item,
                                 isDownloaded = item.id in downloadedIds,

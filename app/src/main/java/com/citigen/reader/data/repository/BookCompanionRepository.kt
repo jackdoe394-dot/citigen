@@ -2,6 +2,7 @@ package com.citigen.reader.data.repository
 
 import com.citigen.reader.reader.DocumentParserRegistry
 import com.citigen.reader.reader.ReaderDocument
+import com.citigen.reader.reader.OcrLayerService
 import com.citigen.reader.reader.TextExtractor
 import com.citigen.reader.data.model.WholeBookTranslationOptions
 import com.citigen.reader.data.translation.MyMemoryTranslationModule
@@ -74,18 +75,20 @@ class BookCompanionRepository(
             }
 
             is ReaderDocument.Pdf, is ReaderDocument.Djvu -> {
-                val texts = (0 until document.pageCount).mapNotNull { page ->
+                suspend fun readPages() = (0 until document.pageCount).mapNotNull { page ->
                     TextExtractor.extractSearchText(document, page)
                         .trim()
                         .takeIf { it.isNotBlank() }
                         ?.let { AiChapterContext("Page ${page + 1}", cleanText(it)) }
                 }
+                var texts = readPages()
                 val minExpected = (document.pageCount / 10).coerceAtLeast(2)
                 if (texts.isEmpty() || (document.pageCount >= 20 && texts.size < minExpected)) {
-                    throw OcrLayerMissingException(
-                        if (texts.isEmpty()) "No selectable text yet. Open the book menu and build its OCR text layer to use the Reading Companion."
-                        else "Only ${texts.size} of ${document.pageCount} pages have selectable text. Build the OCR text layer from the book menu to analyze the entire document.",
-                    )
+                    OcrLayerService.buildAndAwait(bookId, document)
+                    texts = readPages()
+                }
+                if (texts.isEmpty()) {
+                    throw OcrLayerMissingException("No readable text could be recognized in this document.")
                 }
                 texts
             }
