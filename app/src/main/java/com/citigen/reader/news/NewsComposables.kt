@@ -1,5 +1,6 @@
 package com.citigen.reader.news
 
+import androidx.compose.runtime.collectAsState
 import com.citigen.reader.data.repository.mergeRoutingConfig
 
 import androidx.activity.result.contract.ActivityResultContracts
@@ -814,14 +815,35 @@ fun NewspapersSearchScreen(
         if (state.articles.isEmpty()) viewModel.requestTopicRefresh(NewsTopicSpec.allTopic)
     }
 
-    val filteredArticles = remember(
+    val archiveArticles by viewModel.archiveArticles.collectAsState()
+    val onlineArchiveResults by viewModel.onlineArchiveResults.collectAsState()
+    val searchingOnlineArchive by viewModel.searchingOnlineArchive.collectAsState()
+    val onlineArchiveQuery by viewModel.onlineArchiveQuery.collectAsState()
+    LaunchedEffect(searchQuery) {
+        if (searchQuery.trim() != onlineArchiveQuery && onlineArchiveResults.isNotEmpty()) {
+            viewModel.clearOnlineArchiveResults()
+        }
+    }
+    val localFilteredArticles = remember(
         state.articles,
+        archiveArticles,
         searchQuery,
         selectedRegion,
         selectedTopic,
         selectedPaperId,
     ) {
         viewModel.searchArticles(searchQuery, selectedPaperId, selectedRegion, selectedTopic)
+    }
+    val filteredArticles = remember(localFilteredArticles, onlineArchiveResults, searchQuery) {
+        if (searchQuery.isBlank() || onlineArchiveResults.isEmpty()) {
+            localFilteredArticles
+        } else {
+            val seenUrls = localFilteredArticles.mapTo(HashSet()) { NewsUrlNormalizer.key(it.articleUrl).ifBlank { it.id } }
+            val seenIds = localFilteredArticles.mapTo(HashSet()) { it.id }
+            localFilteredArticles + onlineArchiveResults.filter {
+                seenUrls.add(NewsUrlNormalizer.key(it.articleUrl).ifBlank { it.id }) && seenIds.add(it.id)
+            }
+        }
     }
 
     val magazineSections = remember(filteredArticles, state.topics) {
@@ -1133,6 +1155,41 @@ fun NewspapersSearchScreen(
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
+                    }
+                    if (searchQuery.isNotBlank() && state.engine == NewsDiscoveryEngine.FEEDS) {
+                        Spacer(modifier = Modifier.height(6.dp))
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            modifier = Modifier.fillMaxWidth(),
+                        ) {
+                            Text(
+                                text = buildString {
+                                    append("7-day archive: ${localFilteredArticles.size}")
+                                    if (onlineArchiveResults.isNotEmpty()) append(" • +${onlineArchiveResults.size} online")
+                                },
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.weight(1f),
+                            )
+                            OutlinedButton(
+                                enabled = !searchingOnlineArchive,
+                                onClick = {
+                                    viewModel.searchOlderOnline(searchQuery, selectedPaperId, selectedRegion, selectedTopic)
+                                },
+                                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
+                                modifier = Modifier.height(32.dp),
+                            ) {
+                                Text(
+                                    text = if (searchingOnlineArchive) "Searching…" else "Search older online",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    maxLines = 1,
+                                    softWrap = false,
+                                )
+                            }
+                        }
                     }
                     if (state.refreshingAll) {
                         Spacer(modifier = Modifier.height(8.dp))

@@ -50,6 +50,7 @@ class NewspaperRepository(context: Context) {
     private val newsDir = File(appContext.filesDir, "newspapers").apply { mkdirs() }
     private val feedsFile = File(newsDir, "feeds.json")
     private val articlesFile = File(newsDir, "articles.json")
+    private val archiveFile = File(newsDir, "archive_7d.json")
     private val topicsFile = File(newsDir, "topics.json")
     private val webSubFile = File(newsDir, "websub.json")
     private val preferences = appContext.getSharedPreferences("newspaper_prefs", Context.MODE_PRIVATE)
@@ -106,6 +107,9 @@ class NewspaperRepository(context: Context) {
     private val _articles = MutableStateFlow(emptyList<NewsArticleItem>())
     val articles: StateFlow<List<NewsArticleItem>> = _articles.asStateFlow()
 
+    private val _archiveArticles = MutableStateFlow(emptyList<NewsArticleItem>())
+    val archiveArticles: StateFlow<List<NewsArticleItem>> = _archiveArticles.asStateFlow()
+
     private val _topics = MutableStateFlow(emptyList<NewsTopicSpec>())
     val topics: StateFlow<List<NewsTopicSpec>> = _topics.asStateFlow()
 
@@ -160,6 +164,10 @@ class NewspaperRepository(context: Context) {
         val rankedArticles = NewsFreshnessRanker.rankArticles(repairedArticles)
         _articles.value = rankedArticles
         if (rankedArticles != storedArticles) writeArticles(rankedArticles)
+        val storedArchive = readArchive()
+        val prunedArchive = pruneArchive(rankedArticles + storedArchive)
+        _archiveArticles.value = prunedArchive
+        if (prunedArchive != storedArchive) runCatching { writeArchive(prunedArchive) }
         val savedTopics = readTopics()
         val mergedTopics = NewsTopicSpec.defaultTopics + savedTopics.filter { saved ->
             NewsTopicSpec.defaultTopics.none { it.id == saved.id }
@@ -493,6 +501,7 @@ class NewspaperRepository(context: Context) {
             )
             _articles.value = merged
             writeArticles(merged)
+            updateArchive(incoming + merged)
             merged
         }
     }
@@ -555,7 +564,19 @@ class NewspaperRepository(context: Context) {
         val q = query.trim()
         val targetFeed = newspaperId?.let { id -> _newspapers.value.firstOrNull { it.id == id } }
         val targetName = targetFeed?.name?.trim()?.lowercase().orEmpty()
-        return _articles.value.filter { item ->
+        val pool = if (q.isEmpty()) {
+            _articles.value
+        } else {
+            val seenKeys = HashSet<String>()
+            val seenIds = HashSet<String>()
+            buildList {
+                (_articles.value + _archiveArticles.value).forEach { item ->
+                    val key = NewsUrlNormalizer.key(item.articleUrl).ifBlank { item.id }
+                    if (seenKeys.add(key) && seenIds.add(item.id)) add(item)
+                }
+            }
+        }
+        return pool.filter { item ->
             val matchesPaper = newspaperId == null ||
                 item.newspaperId == newspaperId ||
                 (targetName.isNotEmpty() && item.newspaperName.trim().equals(targetName, ignoreCase = true))
@@ -568,7 +589,9 @@ class NewspaperRepository(context: Context) {
                         item.newspaperName.contains(token, ignoreCase = true) ||
                         item.perspectiveTag.contains(token, ignoreCase = true) ||
                         item.author?.contains(token, ignoreCase = true) == true ||
-                        item.topicLabel.contains(token, ignoreCase = true)
+                        item.topicLabel.contains(token, ignoreCase = true) ||
+                        item.autoTopics.any { it.contains(token, ignoreCase = true) } ||
+                        item.articleUrl.contains(token, ignoreCase = true)
                 }
             matchesPaper && matchesRegion && matchesTopic && matchesQuery
         }.let { NewsFreshnessRanker.rankArticles(it) }
@@ -1622,6 +1645,89 @@ class NewspaperRepository(context: Context) {
         articleTextCache.clear()
     }
 
+    /** Searches up to 3 months of online news via GDELT without saving results to disk. */
+    suspend fun searchOnlineArchive(
+        queryText: String,
+        newspaperId: String? = null,
+        region: NewsRegion = NewsRegion.ALL,
+        topic: NewsTopicSpec = NewsTopicSpec.allTopic,
+    ): Result<List<NewsArticleItem>> = withContext(Dispatchers.IO) {
+        runCatching {
+            val q = queryText.trim()
+            if (q.length < 2) throw IllegalStateException("Enter at least 2 characters to search online")
+            val targetFeed = newspaperId?.let { id -> _newspapers.value.firstOrNull { it.id == id } }
+            val domains = targetFeed?.let { feed ->
+                val host = NewsUrlNormalizer.host(feed.siteUrl ?: feed.feedUrl)
+                    .removePrefix("www.").trim()
+                if (host.isNotBlank()) listOf(host) else emptyList()
+            }.orEmpty()
+            val selectedTerms = if (topic.id == NewsTopicSpec.BUILTIN_ALL_ID ||
+                topic.id == NewsTopicSpec.BUILTIN_DAILY_ID
+            ) emptyList() else listOf(topic.label).filter { it.isNotBlank() }
+            val searchQuery = NewsSearchQuery(
+                text = q,
+                domains = domains,
+                topics = selectedTerms,
+                region = region.name,
+                timespan = "3m",
+                limit = 60,
+            )
+            val result = GdeltNewsSearch.search(searchQuery)
+            if (!result.ok) throw IllegalStateException(result.message.ifBlank { "Online archive search failed" })
+            val seenKeys = HashSet<String>()
+            val seenIds = HashSet<String>()
+            val articles = result.stories.map { it.toArticle(region, topic) }.filter { item ->
+                val key = NewsUrlNormalizer.key(item.articleUrl).ifBlank { item.id }
+                seenKeys.add(key) && seenIds.add(item.id)
+            }
+            if (articles.isEmpty()) throw IllegalStateException(result.message.ifBlank { "No older articles found online" })
+            NewsFreshnessRanker.rankArticles(articles)
+        }
+    }
+
+    private fun pruneArchive(
+        items: List<NewsArticleItem>,
+        now: Long = System.currentTimeMillis(),
+    ): List<NewsArticleItem> {
+        val cutoff = now - ARCHIVE_RETENTION_MS
+        val byKey = LinkedHashMap<String, NewsArticleItem>()
+        items.forEach { raw ->
+            val effectiveFetched = raw.fetchedAtEpochMs.takeIf { it > 0L } ?: now
+            val item = if (raw.fetchedAtEpochMs > 0L) raw else raw.copy(fetchedAtEpochMs = effectiveFetched)
+            if (effectiveFetched < cutoff) return@forEach
+            val key = NewsUrlNormalizer.key(item.articleUrl).ifBlank { item.id }
+            val existing = byKey[key]
+            if (existing == null) {
+                byKey[key] = item
+            } else {
+                val preferred = if (
+                    item.summary.length > existing.summary.length ||
+                    (item.imageUrl != null && existing.imageUrl == null)
+                ) item else existing
+                val latestFetch = maxOf(existing.fetchedAtEpochMs, item.fetchedAtEpochMs)
+                byKey[key] = if (preferred.fetchedAtEpochMs == latestFetch) preferred
+                else preferred.copy(fetchedAtEpochMs = latestFetch)
+            }
+        }
+        return byKey.values
+            .sortedByDescending { it.publishedAtEpochMs.takeIf { ts -> ts > 0L } ?: it.fetchedAtEpochMs }
+            .take(MAX_ARCHIVE_ARTICLES)
+    }
+
+    private fun updateArchive(incoming: List<NewsArticleItem>) = synchronized(localWriteLock) {
+        val pruned = pruneArchive(incoming + _archiveArticles.value)
+        _archiveArticles.value = pruned
+        runCatching { writeArchive(pruned) }
+    }
+
+    private fun readArchive(): List<NewsArticleItem> = runCatching {
+        if (!archiveFile.isFile) emptyList()
+        else json.decodeFromString<List<NewsArticleItem>>(archiveFile.readText(StandardCharsets.UTF_8))
+    }.getOrDefault(emptyList())
+
+    private fun writeArchive(articles: List<NewsArticleItem>) =
+        writeJson(archiveFile, json.encodeToString(articles))
+
     private fun readFeeds(): List<NewspaperFeed> = runCatching {
         if (!feedsFile.isFile) emptyList()
         else json.decodeFromString<List<NewspaperFeed>>(feedsFile.readText(StandardCharsets.UTF_8))
@@ -1690,6 +1796,8 @@ class NewspaperRepository(context: Context) {
             "ro-curierul-national" to "https://curierulnational.ro/feed",
         )
         const val MAX_ARTICLES = 600
+        const val ARCHIVE_RETENTION_MS = 7L * 24L * 60L * 60L * 1000L
+        const val MAX_ARCHIVE_ARTICLES = 6_000
         const val MAX_PER_FEED = 25
         const val MAX_FEED_BYTES = 2_000_000
         const val MAX_ARTICLE_BYTES = 3_000_000

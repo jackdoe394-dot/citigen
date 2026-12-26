@@ -48,6 +48,13 @@ class NewsViewModel(
     private var readerRequestId = 0
     private val _engine = MutableStateFlow(repository.discoveryEngine())
     private val _searchingEngine = MutableStateFlow(false)
+    val archiveArticles: StateFlow<List<NewsArticleItem>> = repository.archiveArticles
+    private val _onlineArchiveResults = MutableStateFlow<List<NewsArticleItem>>(emptyList())
+    val onlineArchiveResults: StateFlow<List<NewsArticleItem>> = _onlineArchiveResults.asStateFlow()
+    private val _searchingOnlineArchive = MutableStateFlow(false)
+    val searchingOnlineArchive: StateFlow<Boolean> = _searchingOnlineArchive.asStateFlow()
+    private val _onlineArchiveQuery = MutableStateFlow("")
+    val onlineArchiveQuery: StateFlow<String> = _onlineArchiveQuery.asStateFlow()
     private val _webSubSummary = MutableStateFlow(repository.webSubSummary())
     private val _webSubCallback = MutableStateFlow(repository.webSubCallback())
     private val _backgroundRefresh = MutableStateFlow(repository.isBackgroundRefreshEnabled())
@@ -198,6 +205,38 @@ class NewsViewModel(
                     _messages.emit(error.message ?: "Search failed")
                 }
             _searchingEngine.value = false
+        }
+    }
+
+    fun clearOnlineArchiveResults() {
+        _onlineArchiveResults.value = emptyList()
+        _onlineArchiveQuery.value = ""
+    }
+
+    fun searchOlderOnline(
+        query: String,
+        newspaperId: String?,
+        region: NewsRegion,
+        topic: NewsTopicSpec,
+    ) {
+        val trimmed = query.trim()
+        if (trimmed.isBlank()) {
+            viewModelScope.launch { _messages.emit("Enter a search term first") }
+            return
+        }
+        if (_searchingOnlineArchive.value) return
+        viewModelScope.launch {
+            _searchingOnlineArchive.value = true
+            repository.searchOnlineArchive(trimmed, newspaperId, region, topic)
+                .onSuccess { results ->
+                    _onlineArchiveResults.value = results
+                    _onlineArchiveQuery.value = trimmed
+                    _messages.emit("Found ${results.size} older articles online (not saved to device)")
+                }
+                .onFailure { error ->
+                    _messages.emit(error.message ?: "Online archive search failed")
+                }
+            _searchingOnlineArchive.value = false
         }
     }
 
