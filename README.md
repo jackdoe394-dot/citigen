@@ -1,8 +1,10 @@
 <div align="center">
 
-# 📖 CITIGEN
+<img src="docs/assets/app_icon.jpg" width="112" alt="CITIGEN App Icon" />
 
-**An all-in-one, privacy-first Android platform for e-books, comics, global news, scientific research, audiobooks, live radio, fine art, and AI-assisted reading.**
+# CITIGEN
+
+**An all-in-one, privacy-first Android platform for e-books, comics, AI-assisted reading, global news & PressReader, 111+ scientific & historical databases, audiobooks, live radio, and fine art.**
 
 [![License: GPL v3](https://img.shields.io/badge/License-GPLv3-blue.svg)](LICENSE)
 [![Platform](https://img.shields.io/badge/Platform-Android%208.0%2B%20(API%2026%2B)-3DDC84?logo=android&logoColor=white)](https://github.com/jackdoe394-dot/citigen/releases/latest)
@@ -13,7 +15,31 @@
 
 ---
 
-**CITIGEN** is a native Android application built with Kotlin and Jetpack Compose that brings reading, research, world journalism, audio, art, and AI study tools into one unified, local-first workspace—with no accounts, no tracking, and no embedded API keys.
+**CITIGEN** is a native Android application built with Kotlin and Jetpack Compose that brings reading, AI study tools, world newspapers, academic research, audiobooks, live radio, and fine art into one clean, local-first workspace—with **no user accounts, no tracking, and no embedded API keys**.
+
+---
+
+## 📸 Screenshots
+
+<div align="center">
+
+| Command Deck (Home) | Bookshelf & Library | Global News & PressReader |
+| :---: | :---: | :---: |
+| <img src="docs/screenshots/01_home.jpg" width="260" alt="Command Deck Home Screen" /> | <img src="docs/screenshots/02_library.jpg" width="260" alt="Bookshelf Library Screen" /> | <img src="docs/screenshots/03_news_pressreader.jpg" width="260" alt="Newspapers and PressReader" /> |
+
+| Find Free Books | Science & 111+ Databases | AI Reading Companion |
+| :---: | :---: | :---: |
+| <img src="docs/screenshots/04_find_books.jpg" width="260" alt="Find Books Screen" /> | <img src="docs/screenshots/05_science.jpg" width="260" alt="Science Search Screen" /> | <img src="docs/screenshots/06_reading_companion.jpg" width="260" alt="AI Reading Companion" /> |
+
+| Standalone AI Assistant | Live Internet Radio | Audiobooks |
+| :---: | :---: | :---: |
+| <img src="docs/screenshots/07_ai_assistant.jpg" width="260" alt="AI Assistant Screen" /> | <img src="docs/screenshots/08_radio.jpg" width="260" alt="Internet Radio Screen" /> | <img src="docs/screenshots/09_audiobooks.jpg" width="260" alt="Audiobooks Screen" /> |
+
+| Reader Settings & Themes |
+| :---: |
+| <img src="docs/screenshots/10_settings.jpg" width="260" alt="Reader Settings Screen" /> |
+
+</div>
 
 ---
 
@@ -22,52 +48,59 @@
 ### 📚 Multi-Format E-Book, Document & Comic Reader
 * **Wide Format Support** — Read **EPUB** (Readium Kotlin Toolkit 3.0), **PDF** (PDFium & KitePDF), **DjVu** (DjVuLibre), **MOBI**, **FB2**, **CHM**, **DOC / DOCX** (Apache POI), **HTML**, **Markdown**, **TXT**, and **ZIP** archives.
 * **Dedicated Comic Reader** — Native support for **CBZ**, **CBR**, and **CB7** comic book archives.
-* **Built-In OCR for Scanned Books** — Optical character recognition powered by **Tesseract Android** with cached OCR text layers and scanned-book conversion.
-* **Rich Reading Controls** — Page-curl animations, radial quick-action menu, page thumbnail browser, scrub preview, page-jump dialog, text highlighting, bookmarks, and a Table of Contents drawer.
-* **Deep Customization** — Multiple visual themes (Light, Dark, Sepia, Sci-Fi, Aurora, and dynamic Artwork Accent), custom font catalog & font search, typography controls, and English/Romanian localization.
+* **Automatic OCR for Scanned Books** — On-device optical character recognition powered by **Tesseract Android** automatically builds a searchable, reusable text layer for scanned PDFs and DjVu books so text selection, search, and AI summaries work seamlessly.
+* **Rich Reading Experience** — Page-curl animations, radial quick-action menu, thumbnail grid, scrub preview, bookmarks, highlights, and a Table of Contents drawer.
+* **Deep Visual Customization** — 21 curated themes, custom color spectrum controls, custom fonts, typography tuning, and English / Romanian localization.
 
 ### 🤖 AI Reading Companion, Translation & Study Assistant
-* **AI Book Translation** — Translate passages, pages, or **entire books** in the background with live progress tracking and exportable **translated EPUBs**.
-* **Find Information Within the Book** — Ask questions about what you are reading and locate specific facts, concepts, or details directly from the book's content.
-* **Instant Summaries** — Generate clear summaries of chapters, sections, or whole books to review or catch up fast.
-* **Character Presentations & Guides** — Get structured breakdowns of characters, roles, and relationships in complex or long-running books.
-* **Discover Similar Books** — Use AI and similarity matching to find related books by the **same author** or on **similar subjects and themes**.
-* **Standalone AI Hub & Voice Input** — Use a general-purpose AI assistant with saved notes and microphone voice input.
-* **Bring Your Own Key (BYOK) & On-Device AI** — Connect your own cloud AI providers with automatic multi-provider rotation, circuit-breaker protection, cooldown handling, a built-in API Keys Guide, and encrypted local key storage (`SecretStore`)—or run local models on-device with **Google LiteRT-LM**.
+* **Whole-Book & Page-Level AI** — Ask questions about any open book (including scanned PDFs and DjVu documents) with clickable page citations, instant **whole-book summaries**, **character guides**, and **similar book recommendations**.
+* **Full-Book Translation** — Translate passages, pages, or entire books in the background with live progress tracking and exportable **translated EPUBs**.
+* **Standalone AI Hub & Voice Input** — Chat with a built-in AI assistant supporting voice dictation and saved notes.
+* **BYOK & On-Device AI** — Connect your own keys (Gemini, OpenRouter, Groq, Cloudflare AI, NVIDIA NIM, OpenAI-compatible, or Kilo Auto Free) with automatic provider rotation and encrypted local storage (`SecretStore`)—or run models completely offline with **Google LiteRT-LM**.
 
-### 🌍 Global World News & Digital Newspapers
-* **News From Around the World** — Browse a curated global newspaper and magazine catalog with Flipboard-style topic grouping, freshness ranking, and duplicate detection.
-* **Newspaper Reading Views** — Read articles in a folding-paper pager, PressReader-style view, clean Readability mode, or a JavaScript-off privacy WebView.
-* **In-App News Translation** — Translate international articles directly inside the news reader with local translation caching.
-* **Deep Global News Search & Feeds** — Search global news archives via **GDELT** and **CommonCrawl**, discover and import **RSS / OPML** feeds, and refresh feeds automatically in the background.
+### 🌍 Global World News & Built-In PressReader
+* **Integrated PressReader Access** — **PressReader is built directly into the News section.** If you have a **public library card and PIN** (or a PressReader account), you can sign in right inside CITIGEN to read full digital newspapers and magazines from around the world in one place.
+* **Global Newspaper Feeds** — Browse curated international papers with Flipboard-style topic grouping, List/Grid/Flip views, automatic cross-source deduplication, and toggleable feed discovery by country and category.
+* **Clean Reading & In-App Translation** — Read articles in distraction-free Readability mode or a JavaScript-off privacy WebView, and translate foreign-language articles directly inside the app.
+* **Custom Feeds & Archive Search** — Discover and import **RSS / OPML** feeds, search global archives via **GDELT** and **CommonCrawl**, and refresh feeds automatically in the background.
+
+### 🔬 Science & Academic Research (111+ Searchable Databases)
+CITIGEN includes a full academic search engine and research directory spanning **111+ databases**—combining **40 direct-API scholarly catalogs** with **71+ curated historical, museum, archaeological, and primary-source collections**.
+
+* **Smart Academic Search** — Supports **Boolean queries**, **BM25 relevance ranking**, automatic cross-database deduplication, and **PDF-first** sorting.
+* **Open-Access PDFs & Citations** — Enriches articles via **Unpaywall**, copies formatted **APA** and **BibTeX** citations in one tap, discovers related literature with **citation snowballing**, renders web articles directly to PDF, and imports papers straight into your library.
+
+#### Databases You Can Search Inside CITIGEN
+
+| Discipline | Included Databases & Collections |
+| :--- | :--- |
+| **General Science, Papers & Preprints** | OpenAlex, Crossref, OpenAIRE, DOAJ, CORE, arXiv, Semantic Scholar, Zenodo, BASE, OpenEdition, ERIC, Scholarpedia, Scopus, The Lens, LISTA, RePEc / IDEAS |
+| **Medicine, Biology, Chemistry & Physics** | PubMed, Europe PMC, bioRxiv / medRxiv, ClinicalTrials.gov, PubChem, NASA ADS, GWOSC, GBIF, Catalogue of Life, IUCN Red List, Ecological Society of America |
+| **Law, Government & Historic Press** | Federal Register, SCOTUS Docket, Chronicling America, DPLA, Trove (NLA Australia), ANNO (Austrian Newspapers Online), Delpher, British Newspaper Archive, Welsh Newspapers Online, Proceedings of the Old Bailey, Avalon Project |
+| **World History, Classics & Ancient Near East** | Perseus Digital Library, ToposText, Theoi Greek Mythology, Pleiades Gazetteer, CDLI (Cuneiform Digital Library), ORACC, ETCSL (Oxford), SEAL (Early Akkadian Literature), Ur Online, Hethitologie Portal Mainz, Achemenet, Encyclopaedia Iranica, UCLA Encyclopedia of Egyptology, Digital Egypt for Universities, Deir el-Medina Database, Papyri.info, World History Encyclopedia, Monumenta Germaniae Historica |
+| **Archaeology, Museums & Cultural Heritage** | British Museum Collection, Met Museum Open Access, Smithsonian (NMAI & Arctic Studies Center), Europeana, World Digital Library (Library of Congress), Open Context, tDAR (Digital Archaeological Record), DINAA, ARIADNEplus, RAN / cIMeC (Romania), MayaArch3D, FAMSI (LACMA), INAH Mediateca, Dumbarton Oaks Pre-Columbian, Museo Larco Online Catalog, Zamani Project, Aluka African Cultural Heritage, Bishop Museum Collections, AIATSIS Collections |
+| **Asia, Europe, Americas & Oceania Archives** | Chinese Text Project, CHGIS (Harvard), CBDB (Harvard), International Dunhuang Programme, TÜRIK BITIG, TITUS (Frankfurt), GRETIL (Göttingen), IGNCA Digital Archives, Harappa.com, Nabunken Site Reports, Korean History Database, Foundation for Ainu Culture, Angkor Database (EFEO), SEAlang Library, CELT (University College Cork), Heimskringla, Skaldic Project, SKVR (Finnish Oral Poetry), Encyclopédie Berbère, Biblioteca Digital Curt Nimuendajú, Te Ara (New Zealand), Ulukau Hawaiian Library, Gallica (BnF), HathiTrust, e-codices, DigiVatLib, Digital Bodleian, Endangered Archives Programme, Digibuc, Biblioteca Digitală Națională, Hungaricana |
+| **Religion, Mythology, Folklore & Open Data** | Database of Religious History (UBC), Berezkin's Folklore & Mythology Catalogue, Avesta.org (Zoroastrian Archives), Sefaria, Wisdom Library, SuttaCentral, 84000: Tibetan Buddhist Canon, Internet Sacred Text Archive, Native Languages of the Americas (Legends), Folklore.ee, Folklore & Mythology Texts (Pitt), Mythopedia, eHRAF World Cultures, JSTOR Open Access, Project Gutenberg (Mythology & Folklore), GitHub Open Research Repos (Awesome Digital History, PerseusDL, Open Greek & Latin, CDLI Data, MicroPasts) |
+
+> *Most sources work immediately with no setup. Optional personal API keys can be added in **Settings → Science Databases & Academic Access** for expanded providers such as Scopus, The Lens, NASA ADS, Semantic Scholar, Smithsonian, Europeana, and Trove.*
 
 ### 🔍 Find Books & Open Catalogs
-* **Built-In Book Discovery** — Search, browse, and download free public-domain and open-access books from **Project Gutenberg**, **Internet Archive**, and custom **OPDS 1.2 / 2.0** catalogs.
-* **Download Queue & Library Matching** — Queue downloads cleanly, parse book series automatically, and see which titles are already in your local library.
+* Search and download free public-domain and open-access books from **Project Gutenberg**, **Standard Ebooks**, **Open Library**, **Internet Archive**, **OAPEN**, **DOAB**, and custom **OPDS 1.2 / 2.0** catalogs—with automatic download queueing and library duplicate matching.
 
-### 🔬 Science, Academic Papers & Research Directory
-* **Scientific Article Search** — Search academic literature with **Boolean query support**, **BM25 relevance scoring**, and automatic deduplication.
-* **Open-Access & Citation Tools** — Enrich papers via **Unpaywall**, format academic citations, explore related work with **citation snowballing**, read in a clean article view, or render web articles directly to PDF.
-* **Downloaded Papers & Research Directory** — Organize downloaded papers in a dedicated library, import them straight into your reader, and explore curated primary sources, civilization facts, and research notes.
+### 🎧 Audiobooks, Live World Radio & Text-to-Speech
+* **Audiobooks** — Stream or download free classic recordings (LibriVox / Internet Archive) and local audiobooks with background playback via **AndroidX Media3 / ExoPlayer**.
+* **Internet Radio** — Stream live global stations (including SomaFM and discoverable feeds) with mirror failover, HLS support, favorites, and audio effects.
+* **Text-to-Speech (TTS)** — Listen to any book hands-free with a persistent mini-player.
 
-### 🎧 Audiobooks, World Radio & Text-to-Speech
-* **Audiobooks** — Dedicated audiobook library and background player powered by **AndroidX Media3 / ExoPlayer**, complete with saved playback progress and custom audio sources.
-* **Live World Radio** — Stream radio stations directly in the app with stream quality selection and built-in audio effects.
-* **Text-to-Speech (TTS)** — Listen to your books hands-free with background TTS playback and a persistent mini-player.
+### 🖼️ Fine Art Gallery, Dictionaries & Study Tools
+* **Art Explorer & Automated Wallpapers** — Browse curated fine art collections with local caching, scheduled wallpapers, and artwork-driven accent themes.
+* **Offline & Online Dictionaries + Vocabulary Builder** — Tap any word inside a book for instant definitions (**dexonline.ro**, **Wiktionary**, and downloadable offline dictionaries), save words to a **Review** deck, and export lists to **CSV / JSON**.
+* **Markdown Notebook, Reading Pulse & Encrypted Backups** — Track daily reading streaks, organize highlights in Markdown, scan device folders automatically, and back up your entire setup to encrypted `.ZIP` archives.
 
-### 🖼️ Fine Art Gallery & Dynamic Wallpapers
-* **Art Explorer** — Browse curated fine art collections and **Arkivism** imports with local image caching.
-* **Automated Art Wallpapers** — Set artworks as your wallpaper automatically on a schedule and adapt the app's accent colors to the artwork.
-
-### 📕 Dictionaries, Vocabulary Builder, Notebook & Analytics
-* **Offline & Online Dictionaries** — Download offline dictionaries, look up definitions via **Wiktionary**, tap words inside any book for instant definitions, or use the standalone dictionary.
-* **Vocabulary Builder** — Save new words while reading, practice them in a dedicated **Review** tab, track learning stats, and import/export word lists (**CSV / JSON**).
-* **Markdown Notebook & Reading Stats** — Organize notes and highlights in a Markdown notebook, track reading streaks and goals, scan your device automatically for books, auto-fetch covers, and back up/restore your library locally.
-
-### 🔒 Privacy, Reliability & Keyless Auto-Updater
-* **Local-First & Account-Free** — Your library, notes, vocabulary, and stats stay on your device in a Room database.
+### 🔒 Privacy, Diagnostics & Keyless Auto-Updater
+* **Local-First & Account-Free** — Your library, notes, vocabulary, API keys, and stats stay on your device.
 * **Keyless GitHub Releases Updater** — Checks public GitHub Releases (`latest.json` and `latest.apk`) directly with zero embedded server secrets.
-* **Built-In Diagnostics & Safe Mode** — Includes a Source Health monitor, crash logger, and safe-mode recovery guard.
+* **Diagnostics & Safe Mode** — Built-in Source Health monitor, crash logger, and safe-mode recovery guard.
 
 ---
 
@@ -83,7 +116,7 @@
 
 CITIGEN is developed and maintained directly on Android using **Termux** and **GitHub Actions**—no desktop PC or Android Studio is required.
 
-* **GitHub Actions (Automated Releases):** Push to `main` to automatically compile and sign release APKs via `.github/workflows/release-apk.yml`.
+* **GitHub Actions (Automated Releases):** Pushing to `main` automatically builds and signs release APKs via `.github/workflows/release-apk.yml`.
 * **On-Device in Termux:** Clone the repository in Termux with OpenJDK and `aapt2` installed, then run:
 
 ~~~bash
@@ -99,9 +132,9 @@ cd citigen
 
 ## 🛡️ Privacy & Data
 
-* **Local-First by Default:** Your books, annotations, vocabulary, and reading progress stay locally on your device.
-* **Online AI Providers (Opt-In):** Cloud AI features are optional and require your own API key (encrypted locally via `SecretStore`). When used for translation, summaries, character guides, in-book Q&A, or book discovery, submitted text is sent directly to your configured provider under that provider's privacy policy.
-* **Backups, Exports & Diagnostics:** Exported backups, Markdown notebooks, vocabulary exports, and diagnostic reports may contain local library metadata, annotations, or device details—store and share them privately.
+* **Local-First by Default:** Your books, highlights, vocabulary, and reading progress stay locally on your device.
+* **Online AI & PressReader (Opt-In):** Cloud AI features are optional and use your own API keys (stored locally in encrypted storage). PressReader connects directly when you choose to sign in with your library card and PIN or PressReader account.
+* **Backups, Exports & Diagnostics:** Exported backups, Markdown notebooks, vocabulary exports, and diagnostic logs may contain local library metadata or device info—store and share them privately.
 
 ---
 
@@ -118,5 +151,5 @@ For complete library attributions, license details, and design references, see [
 
 ## ⚖️ License
 
-CITIGEN is free and open-source software licensed under the **GNU General Public License v3.0 (GPL-3.0)**.  
+CITIGEN is free and open-source software licensed under the **GNU General Public License v3.0 (GPL-3.0)**.
 See [**LICENSE**](LICENSE) for the full license text.
