@@ -327,8 +327,13 @@ fun SettingsScreen(
                 .padding(innerPadding)
                 .background(appTheme.backgroundBrush())
                 .verticalScroll(rememberScrollState())
-                .padding(top = 20.dp, start = 16.dp, end = 16.dp, bottom = 16.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp),
+                .padding(
+                    top = if (androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp < 600) 10.dp else 20.dp,
+                    start = if (androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp < 600) 10.dp else 16.dp,
+                    end = if (androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp < 600) 10.dp else 16.dp,
+                    bottom = 12.dp,
+                ),
+            verticalArrangement = Arrangement.spacedBy(if (androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp < 600) 10.dp else 14.dp),
         ) {
             if (activeSubWindow == SettingsSubWindow.DASHBOARD) {
                 SettingsDashboardTile(

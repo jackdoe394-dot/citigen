@@ -96,6 +96,11 @@ fun OpdsCatalogScreen(
         },
     ) { padding ->
         var headerH by remember { mutableStateOf(0) }
+        var directWebUrl by remember { mutableStateOf<String?>(null) }
+        val submitSearchOrUrl: () -> Unit = {
+            val direct = normalizeDirectWebUrl(state.searchQuery)
+            if (direct != null) directWebUrl = direct else viewModel.submitSearch()
+        }
         var headerCol by remember { mutableStateOf(0f) }
         LaunchedEffect(state.isLoading, state.isAllBooksMode, active?.id) { if (state.isLoading) headerCol = 0f }
         val headerScroll = remember {
@@ -134,10 +139,10 @@ fun OpdsCatalogScreen(
                         Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
                             val hint = if (state.isAllBooksMode) "Search books…" else "Search ${active?.name ?: "catalog"}…"
                             if (state.searchQuery.isEmpty()) Text(hint, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
-                            BasicTextField(value = state.searchQuery, onValueChange = viewModel::updateSearchQuery, singleLine = true, textStyle = MaterialTheme.typography.bodyMedium.copy(color = MaterialTheme.colorScheme.onSurface), cursorBrush = SolidColor(MaterialTheme.colorScheme.primary), keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search), keyboardActions = KeyboardActions(onSearch = { viewModel.submitSearch() }), modifier = Modifier.fillMaxWidth())
+                            BasicTextField(value = state.searchQuery, onValueChange = viewModel::updateSearchQuery, singleLine = true, textStyle = MaterialTheme.typography.bodyMedium.copy(color = MaterialTheme.colorScheme.onSurface), cursorBrush = SolidColor(MaterialTheme.colorScheme.primary), keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search), keyboardActions = KeyboardActions(onSearch = { submitSearchOrUrl() }), modifier = Modifier.fillMaxWidth())
                         }
                         if (state.searchQuery.isNotEmpty()) IconButton(onClick = { viewModel.updateSearchQuery("") }, modifier = Modifier.size(28.dp)) { Icon(Icons.Default.Close, "Clear", modifier = Modifier.size(16.dp)) }
-                        IconButton(onClick = viewModel::submitSearch, modifier = Modifier.size(30.dp)) { Icon(Icons.Default.Search, "Search", modifier = Modifier.size(18.dp)) }
+                        IconButton(onClick = submitSearchOrUrl, modifier = Modifier.size(30.dp)) { Icon(Icons.Default.Search, "Search", modifier = Modifier.size(18.dp)) }
                     }
                 }
                 if (state.isAllBooksMode) {
@@ -157,7 +162,10 @@ fun OpdsCatalogScreen(
                     }
                 }
             }
-            if (state.isLoading && feed == null) {
+            val activeWebUrl = directWebUrl
+            if (activeWebUrl != null) {
+                OpdsWebBrowserOverlay(initialUrl = activeWebUrl, onClose = { directWebUrl = null })
+            } else if (state.isLoading && feed == null) {
                 Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
             } else if (state.errorMessage != null && feed == null) {
                 Column(Modifier.fillMaxSize().padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
@@ -167,7 +175,13 @@ fun OpdsCatalogScreen(
                         Button(onClick = { viewModel.openAuthEditor(active) }) { Text(active.prelistedNotice ?: "Add login in Settings") }
                         Spacer(Modifier.height(8.dp))
                     }
-                    OutlinedButton(onClick = viewModel::refresh) { Text("Retry") }
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        OutlinedButton(onClick = viewModel::refresh) { Text("Retry") }
+                        val fallbackUrl = active?.rootUrl?.takeIf { it.startsWith("http", ignoreCase = true) }
+                        if (fallbackUrl != null) {
+                            Button(onClick = { directWebUrl = fallbackUrl }) { Text("Open in WebView") }
+                        }
+                    }
                 }
             } else {
                 if (state.isLoading) TinyProgressBar(0.55f)

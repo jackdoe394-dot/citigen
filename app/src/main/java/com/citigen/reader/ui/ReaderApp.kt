@@ -654,7 +654,10 @@ fun ReaderApp(
         }
 
         composable(Route.SCIENTIFIC_ARTICLES) {
+            val owner = androidx.compose.ui.platform.LocalContext.current as? androidx.activity.ComponentActivity
             val viewModel: ScientificArticlesViewModel = viewModel(
+                viewModelStoreOwner = owner ?: checkNotNull(navController.currentBackStackEntry),
+                key = "shared_scientific_vm",
                 factory = viewModelFactory {
                     initializer {
                         ScientificArticlesViewModel(
