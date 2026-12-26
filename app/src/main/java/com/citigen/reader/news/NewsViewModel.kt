@@ -240,6 +240,13 @@ class NewsViewModel(
         }
     }
 
+    fun savedRegion(): NewsRegion = repository.savedRegion()
+    fun savedTopic(): NewsTopicSpec = repository.savedTopic()
+    fun savedPaperId(): String? = repository.savedPaperId()
+    fun savedViewModeName(): String = repository.savedViewModeName()
+    fun saveFilterPreferences(region: NewsRegion, topicId: String, paperId: String?, viewModeName: String) =
+        repository.saveFilterPreferences(region, topicId, paperId, viewModeName)
+
     fun setBackgroundRefresh(enabled: Boolean) {
         repository.setBackgroundRefreshEnabled(enabled)
         _backgroundRefresh.value = enabled

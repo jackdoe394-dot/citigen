@@ -793,12 +793,17 @@ fun NewspapersSearchScreen(
     val snackbarHostState = remember { SnackbarHostState() }
     var searchQuery by remember { mutableStateOf("") }
     var showFailingOnly by remember { mutableStateOf(false) }
-    var selectedRegion by remember { mutableStateOf(NewsRegion.ALL) }
-    var selectedTopic by remember { mutableStateOf(NewsTopicSpec.allTopic) }
-    var selectedPaperId by remember { mutableStateOf<String?>(null) }
+    var selectedRegion by remember { mutableStateOf(viewModel.savedRegion()) }
+    var selectedTopic by remember { mutableStateOf(viewModel.savedTopic()) }
+    var selectedPaperId by remember { mutableStateOf(viewModel.savedPaperId()) }
     /** Feeds open as a plain, compact article list directly under the topic
      *  chips. The magazine cards stay available from the top-bar toggle. */
-    var viewMode by rememberSaveable { mutableStateOf(NewsViewMode.LIST) }
+    var viewMode by rememberSaveable {
+        mutableStateOf(runCatching { NewsViewMode.valueOf(viewModel.savedViewModeName()) }.getOrDefault(NewsViewMode.LIST))
+    }
+    LaunchedEffect(selectedRegion, selectedTopic, selectedPaperId, viewMode) {
+        viewModel.saveFilterPreferences(selectedRegion, selectedTopic.id, selectedPaperId, viewMode.name)
+    }
     val isWideScreen = LocalConfiguration.current.screenWidthDp >= 600
     /** When a topic card's "All" button is tapped, shows a full page listing every
      *  story for that topic while keeping feed diagnostics visible. */
@@ -859,21 +864,9 @@ fun NewspapersSearchScreen(
         containerColor = androidx.compose.ui.graphics.Color.Transparent,
         snackbarHost = { SnackbarHost(snackbarHostState) },
         topBar = {
-            val hasActiveNewsSubwindow = topicDetail != null ||
-                selectedPaperId != null ||
-                selectedTopic != NewsTopicSpec.allTopic ||
-                selectedRegion != NewsRegion.ALL ||
-                searchQuery.isNotBlank()
+            val hasActiveNewsSubwindow = topicDetail != null || searchQuery.isNotBlank()
             val handleNewsBack: () -> Unit = {
-                if (hasActiveNewsSubwindow) {
-                    topicDetail = null
-                    selectedPaperId = null
-                    selectedTopic = NewsTopicSpec.allTopic
-                    selectedRegion = NewsRegion.ALL
-                    searchQuery = ""
-                } else {
-                    onBack()
-                }
+                if (hasActiveNewsSubwindow) { topicDetail = null; searchQuery = "" } else onBack()
             }
             androidx.activity.compose.BackHandler(enabled = hasActiveNewsSubwindow) {
                 handleNewsBack()

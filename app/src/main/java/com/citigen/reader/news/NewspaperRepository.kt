@@ -185,6 +185,30 @@ class NewspaperRepository(context: Context) {
         preferences.edit().putString(KEY_TICKER_TOPIC, topic.id).apply()
     }
 
+    fun savedRegion(): NewsRegion = runCatching {
+        enumValueOf<NewsRegion>(preferences.getString(KEY_SELECTED_REGION, NewsRegion.ALL.name).orEmpty())
+    }.getOrDefault(NewsRegion.ALL)
+
+    fun savedTopic(): NewsTopicSpec {
+        val id = preferences.getString(KEY_SELECTED_TOPIC_ID, NewsTopicSpec.BUILTIN_ALL_ID).orEmpty()
+        return _topics.value.firstOrNull { it.id == id } ?: NewsTopicSpec.allTopic
+    }
+
+    fun savedPaperId(): String? =
+        preferences.getString(KEY_SELECTED_PAPER_ID, null)?.takeIf { id ->
+            id.isNotBlank() && _newspapers.value.any { it.id == id }
+        }
+
+    fun savedViewModeName(): String =
+        preferences.getString(KEY_VIEW_MODE, "LIST").orEmpty().ifBlank { "LIST" }
+
+    fun saveFilterPreferences(region: NewsRegion, topicId: String, paperId: String?, viewModeName: String) {
+        preferences.edit().putString(KEY_SELECTED_REGION, region.name)
+            .putString(KEY_SELECTED_TOPIC_ID, topicId)
+            .putString(KEY_SELECTED_PAPER_ID, paperId.orEmpty())
+            .putString(KEY_VIEW_MODE, viewModeName).apply()
+    }
+
     fun setFetchMode(mode: NewsFetchMode) {
         preferences.edit().putString(KEY_FETCH_MODE, mode.name).apply()
         _fetchMode.value = mode
@@ -1777,6 +1801,10 @@ class NewspaperRepository(context: Context) {
     private companion object {
         const val USER_AGENT = "CITIGEN/1.0 (newspaper RSS reader)"
         const val KEY_TICKER_TOPIC = "ticker_topic"
+        const val KEY_SELECTED_REGION = "selected_region"
+        const val KEY_SELECTED_TOPIC_ID = "selected_topic_id"
+        const val KEY_SELECTED_PAPER_ID = "selected_paper_id"
+        const val KEY_VIEW_MODE = "view_mode"
         const val KEY_FETCH_MODE = "fetch_mode"
         const val KEY_DISCOVERY_ENGINE = "discovery_engine"
         const val KEY_NEWS_BACKGROUND = "news_background_refresh"

@@ -3,6 +3,7 @@ package com.citigen.reader.ui
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -41,6 +42,7 @@ import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
 
 /** One key, including what it unlocks and exactly where to paste it. */
@@ -129,6 +131,24 @@ private val KEY_GROUPS = listOf(
                 where = "Settings → AI assistant → Provider: OpenRouter → API key.",
             ),
             KeyEntry(
+                name = "NVIDIA NIM",
+                purpose = "Hosted open-weight models with a free developer credit tier.",
+                cost = "Free developer credits",
+                needs = "A free NVIDIA Build account.",
+                link = "https://build.nvidia.com/settings/api-keys",
+                linkLabel = "Get NVIDIA NIM key",
+                where = "Settings → AI assistant → Provider: NVIDIA NIM → API key.",
+            ),
+            KeyEntry(
+                name = "Kilo AI Gateway",
+                purpose = "Unified gateway with free and paid model routing.",
+                cost = "Free and paid",
+                needs = "A Kilo account with a personal access token (kilo-gateway:inference scope).",
+                link = "https://app.kilo.ai/profile",
+                linkLabel = "Open Kilo profile",
+                where = "Settings → AI assistant → Provider: Kilo → API key.",
+            ),
+            KeyEntry(
                 name = "Custom / OpenAI-compatible",
                 purpose = "Any server that speaks the OpenAI API, such as LM Studio or vLLM.",
                 cost = "Depends on the server",
@@ -200,7 +220,7 @@ private val KEY_GROUPS = listOf(
                 purpose = "Open scholarly articles in the Science screen.",
                 cost = "Free",
                 needs = "A free OpenAlex account.",
-                link = "https://openalex.org/settings/api",
+                link = "https://openalex.org/login?redirect=/settings/api-key",
                 where = "Science screen → OpenAlex key.",
             ),
             KeyEntry(
@@ -208,7 +228,7 @@ private val KEY_GROUPS = listOf(
                 purpose = "Cultural heritage and digitised texts in the Science screen.",
                 cost = "Free",
                 needs = "A free Europeana account. A shared demo key is already built in.",
-                link = "https://pro.europeana.eu/page/apis",
+                link = "https://pro.europeana.eu/page/get-api",
                 where = "Science screen → Europeana key.",
             ),
             KeyEntry(
@@ -232,7 +252,7 @@ private val KEY_GROUPS = listOf(
                 purpose = "Digital collections from US libraries in the Science screen.",
                 cost = "Free",
                 needs = "Request a free key from DPLA.",
-                link = "https://dp.la/developers",
+                link = "https://pro.dp.la/developers/api-codex",
                 where = "Science screen → DPLA key.",
             ),
             KeyEntry(
@@ -266,7 +286,7 @@ private val KEY_GROUPS = listOf(
                 purpose = "Scholarly and patent search in the Science screen.",
                 cost = "Free API token for scholarly use",
                 needs = "A Lens account. Without a token the app falls back to the public Lens web pages.",
-                link = "https://www.lens.org/lens/user/subscriptions#scholar",
+                link = "https://docs.api.lens.org/getting-started.html",
                 where = "Science screen → The Lens key.",
             ),
             KeyEntry(
@@ -281,7 +301,9 @@ private val KEY_GROUPS = listOf(
                 name = "Crawl4AI",
                 purpose = "Renders pages that return too little readable HTML for the clean reader.",
                 cost = "Free if you self-host it",
-                needs = "An endpoint URL and optional bearer token for a Crawl4AI server.",
+                needs = "An endpoint URL and optional bearer token for a Crawl4AI server or Crawl4AI Cloud (crawl4ai.com).",
+                link = "https://github.com/unclecode/crawl4ai",
+                linkLabel = "Open Crawl4AI",
                 where = "Science screen → Crawl4AI key, then open a result's Clean read.",
                 note = "Optional. The clean reader uses Jsoup first and only calls Crawl4AI for thin pages.",
             ),
@@ -460,8 +482,9 @@ private fun KeyCard(entry: KeyEntry, onOpen: (String) -> Unit) {
                 }
                 Text(
                     url,
-                    style = MaterialTheme.typography.labelSmall,
+                    style = MaterialTheme.typography.labelSmall.copy(textDecoration = TextDecoration.Underline),
                     color = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.clickable { onOpen(url) }.padding(vertical = 4.dp),
                 )
             }
             entry.note?.let { note ->
@@ -524,6 +547,6 @@ private fun KeyEntry.matches(query: String): Boolean {
 
 private fun openLink(context: Context, url: String) {
     runCatching {
-        context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+        context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)).apply { addFlags(Intent.FLAG_ACTIVITY_NEW_TASK) })
     }
 }
