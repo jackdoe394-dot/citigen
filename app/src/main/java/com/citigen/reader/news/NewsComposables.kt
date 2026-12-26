@@ -996,15 +996,7 @@ fun NewspapersSearchScreen(
                 )
             }
         } else {
-            LazyColumn(
-                verticalArrangement = Arrangement.spacedBy(10.dp),
-                contentPadding = PaddingValues(bottom = 24.dp),
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(innerPadding)
-                    .padding(horizontal = 16.dp),
-            ) {
-                item(key = "newsControls") {
+            Column(modifier = Modifier.fillMaxSize().padding(innerPadding).padding(horizontal = 16.dp)) {
                     NewsViewModeRow(selected = viewMode, onSelect = { viewMode = it })
                     if (!isWideScreen) {
                         Row(
@@ -1146,9 +1138,8 @@ fun NewspapersSearchScreen(
                         Spacer(modifier = Modifier.height(8.dp))
                         LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
                     }
-                    Spacer(modifier = Modifier.height(8.dp))
-                }
-
+                Spacer(modifier = Modifier.height(8.dp))
+                LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp), contentPadding = PaddingValues(bottom = 24.dp), modifier = Modifier.fillMaxWidth().weight(1f)) {
                 if (showFailingOnly) {
                     val q = searchQuery.trim()
                     val failingRows = state.newspapers
@@ -1223,12 +1214,13 @@ fun NewspapersSearchScreen(
                     }
                 }
             }
+            }
         }
 
         if (showDiscoverDialog) {
             DiscoverFeedsDialog(
                 existingFeeds = state.newspapers,
-                onImportFeeds = { feeds -> viewModel.importNewspapers(feeds) },
+                onApplyFeedChanges = { a, b -> viewModel.applyDiscoverFeedChanges(a, b) },
                 onDismiss = { showDiscoverDialog = false },
             )
         }

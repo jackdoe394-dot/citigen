@@ -33,13 +33,13 @@ private enum class DiscoverSourceMode(val label: String) {
 @Composable
 fun DiscoverFeedsDialog(
     existingFeeds: List<NewspaperFeed>,
-    onImportFeeds: suspend (List<NewspaperFeed>) -> Result<Int>,
+    onApplyFeedChanges: suspend (List<NewspaperFeed>, Set<String>) -> Result<Int>,
     onDismiss: () -> Unit,
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val existingUrls = remember(existingFeeds) {
-        existingFeeds.mapTo(HashSet()) { GlobalNewsFeedCatalog.normalizeRssUrl(it.feedUrl) }
+        existingFeeds.filter { it.enabled }.mapTo(HashSet()) { GlobalNewsFeedCatalog.normalizeRssUrl(it.feedUrl) }
     }
     var mode by remember { mutableStateOf(DiscoverSourceMode.BUNDLES) }
     var selectedSource by remember { mutableStateOf(OpmlFeedImporter.curatedSources.first()) }
@@ -53,11 +53,12 @@ fun DiscoverFeedsDialog(
     var previewEntries by remember { mutableStateOf<List<OpmlFeedEntry>?>(null) }
     var feedFilter by remember { mutableStateOf("") }
     val selectedKeys = remember { mutableStateListOf<String>() }
+    val disabledKeys = remember { mutableStateListOf<String>() }
     var errorText by remember { mutableStateOf<String?>(null) }
     var isImporting by remember { mutableStateOf(false) }
 
     fun showPreview(title: String, list: List<OpmlFeedEntry>) {
-        previewTitle = title; previewEntries = list; feedFilter = ""; selectedKeys.clear()
+        previewTitle = title; previewEntries = list; feedFilter = ""; selectedKeys.clear(); disabledKeys.clear()
     }
 
     val filePicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
@@ -124,7 +125,7 @@ fun DiscoverFeedsDialog(
                 Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
                     if (previewEntries != null) {
                         IconButton(
-                            onClick = { previewEntries = null; selectedKeys.clear(); errorText = null },
+                            onClick = { previewEntries = null; selectedKeys.clear(); disabledKeys.clear(); errorText = null },
                             modifier = Modifier.size(34.dp),
                         ) { Icon(Icons.Rounded.ChevronLeft, contentDescription = "Back") }
                     }
@@ -177,32 +178,32 @@ fun DiscoverFeedsDialog(
                         leadingIcon = { Icon(Icons.Rounded.Search, null, Modifier.size(18.dp)) },
                     )
                     Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
-                        Text("${newShown.size} new · ${selectedKeys.size} picked", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                        Text("${shown.size - newShown.size} active · +${selectedKeys.size} / -${disabledKeys.size}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
                         TextButton(
                             onClick = { newShown.forEach { if (it.normalizedUrl !in selectedKeys) selectedKeys.add(it.normalizedUrl) } },
                             contentPadding = PaddingValues(6.dp, 0.dp), modifier = Modifier.heightIn(min = 30.dp),
                         ) { Text("Select new", maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.labelSmall) }
                         TextButton(
-                            onClick = { selectedKeys.clear() },
+                            onClick = { selectedKeys.clear(); disabledKeys.clear() },
                             contentPadding = PaddingValues(6.dp, 0.dp), modifier = Modifier.heightIn(min = 30.dp),
                         ) { Text("Clear", maxLines = 1, softWrap = false, style = MaterialTheme.typography.labelSmall) }
                     }
                     LazyColumn(verticalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth().weight(1f)) {
                         items(shown, key = { it.normalizedUrl }) { entry ->
                             val added = entry.normalizedUrl in existingUrls
-                            val checked = added || entry.normalizedUrl in selectedKeys
-                            val toggle: () -> Unit = { if (entry.normalizedUrl in selectedKeys) selectedKeys.remove(entry.normalizedUrl) else selectedKeys.add(entry.normalizedUrl) }
+                            val checked = if (added) entry.normalizedUrl !in disabledKeys else entry.normalizedUrl in selectedKeys
+                            val toggle: () -> Unit = { val l = if (added) disabledKeys else selectedKeys; if (entry.normalizedUrl in l) l.remove(entry.normalizedUrl) else l.add(entry.normalizedUrl) }
                             Surface(
-                                shape = RoundedCornerShape(10.dp), color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = if (added) 0.25f else 0.45f),
-                                modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).clickable(enabled = !added && !isImporting) { toggle() },
+                                shape = RoundedCornerShape(10.dp), color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = if (checked) 0.45f else 0.25f),
+                                modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).clickable(enabled = !isImporting) { toggle() },
                             ) {
                                 Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(6.dp, 6.dp)) {
-                                    Checkbox(checked = checked, enabled = !added && !isImporting, onCheckedChange = { toggle() })
+                                    Checkbox(checked = checked, enabled = !isImporting, onCheckedChange = { toggle() })
                                     Spacer(Modifier.width(4.dp))
                                     Column(Modifier.weight(1f)) {
                                         Text(entry.title, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                        val meta = listOfNotNull(entry.category.ifBlank { null }, entry.host.ifBlank { null }, if (added) "Added" else null).joinToString(" · ")
-                                        if (meta.isNotBlank()) Text(meta, style = MaterialTheme.typography.labelSmall, color = if (added) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                        val meta = listOfNotNull(entry.category.ifBlank { null }, entry.host.ifBlank { null }, when { added && !checked -> "Will disable"; added -> "Active"; checked -> "Will add"; else -> null }).joinToString(" · ")
+                                        if (meta.isNotBlank()) Text(meta, style = MaterialTheme.typography.labelSmall, color = if (added && !checked) MaterialTheme.colorScheme.error else if (checked) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                     }
                                 }
                             }
@@ -213,19 +214,19 @@ fun DiscoverFeedsDialog(
                             Text("Cancel", maxLines = 1, softWrap = false, style = MaterialTheme.typography.labelMedium)
                         }
                         Button(
-                            enabled = selectedKeys.isNotEmpty() && !isImporting,
+                            enabled = (selectedKeys.isNotEmpty() || disabledKeys.isNotEmpty()) && !isImporting,
                             onClick = {
                                 val chosen = entries.filter { it.normalizedUrl in selectedKeys && it.normalizedUrl !in existingUrls }.map { it.toNewspaperFeed(previewTitle) }
-                                if (chosen.isNotEmpty()) scope.launch {
+                                val dis = disabledKeys.toSet(); if (chosen.isNotEmpty() || dis.isNotEmpty()) scope.launch {
                                     isImporting = true; errorText = null
-                                    onImportFeeds(chosen).fold(
+                                    onApplyFeedChanges(chosen, dis).fold(
                                         onSuccess = { isImporting = false; onDismiss() },
                                         onFailure = { isImporting = false; errorText = it.message ?: "Failed to add feeds." },
                                     )
                                 }
                             },
                             contentPadding = PaddingValues(10.dp, 0.dp), modifier = Modifier.weight(1.25f).heightIn(min = 38.dp),
-                        ) { Text(if (isImporting) "Adding…" else "Add ${selectedKeys.size}", maxLines = 1, softWrap = false, style = MaterialTheme.typography.labelMedium) }
+                        ) { Text(when { isImporting -> "Saving…"; selectedKeys.isNotEmpty() && disabledKeys.isNotEmpty() -> "Apply (+${selectedKeys.size}/-${disabledKeys.size})"; disabledKeys.isNotEmpty() -> "Disable ${disabledKeys.size}"; else -> "Add ${selectedKeys.size}" }, maxLines = 1, softWrap = false, style = MaterialTheme.typography.labelMedium) }
                     }
                 } else {
                     when (mode) {

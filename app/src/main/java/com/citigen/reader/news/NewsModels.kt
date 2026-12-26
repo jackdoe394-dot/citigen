@@ -159,6 +159,7 @@ data class NewspaperFeed(
     val topicLabel: String = NewsTopicSpec.dailyNews.label,
     val siteUrl: String? = null,
     val isUserAdded: Boolean = false,
+    val enabled: Boolean = true,
     /** Publisher scope from the global feed catalog, e.g. "U.S. News". */
     val scope: String = "",
     /** Feed language, e.g. English or Romanian. */

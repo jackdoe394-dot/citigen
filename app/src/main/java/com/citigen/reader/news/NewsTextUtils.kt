@@ -33,7 +33,7 @@ fun cleanNewsText(value: String?): String {
 /** Lowercase lexical tokens, without boilerplate words. */
 fun newsTokens(value: String?): List<String> {
     val folded = Normalizer.normalize(cleanNewsText(value), Normalizer.Form.NFD).replace(Regex("\\p{InCombiningDiacriticalMarks}+"), "").lowercase(Locale.ROOT)
-    val words = Regex("""[\\p{L}\\p{Nd}]+""").findAll(folded)
+    val words = Regex("""[\p{L}\p{Nd}]+""").findAll(folded)
         .map { it.value }
         .filter { it.length > 2 && it !in STOP_WORDS }
         .toList()
@@ -42,7 +42,7 @@ fun newsTokens(value: String?): List<String> {
 
 /** Stable comparison key for exact and near-duplicate headlines. */
 fun newsTitleKey(value: String?): String {
-    val clean = cleanNewsText(value).replace(Regex("""^(?:live|video|foto|breaking|update|exclusiv)\\s*[:|-]\\s*""", RegexOption.IGNORE_CASE), "").replace(Regex("""\\s+(?:\\||-|–|—)\\s+[^|–—-]{2,40}$"""), "")
+    val clean = cleanNewsText(value).replace(Regex("""^(?:live|video|foto|breaking|update|exclusiv)\s*[:|-]\s*""", RegexOption.IGNORE_CASE), "").replace(Regex("""\s+(?:\||-|–|—)\s+[^|–—-]{2,40}$"""), "")
     return newsTokens(clean.ifBlank { value }).take(14).joinToString(" ")
 }
 

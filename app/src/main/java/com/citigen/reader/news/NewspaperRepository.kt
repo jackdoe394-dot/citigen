@@ -411,6 +411,26 @@ class NewspaperRepository(context: Context) {
         }
     }
 
+    suspend fun applyDiscoverFeedChanges(toAdd: List<NewspaperFeed>, toDisableUrls: Set<String>): Result<Pair<List<NewspaperFeed>, Int>> = withContext(Dispatchers.IO) {
+        runCatching {
+            val dis = toDisableUrls.mapTo(HashSet()) { GlobalNewsFeedCatalog.normalizeRssUrl(it) }
+            val add = toAdd.mapTo(HashSet()) { GlobalNewsFeedCatalog.normalizeRssUrl(it.feedUrl) }
+            val act = mutableListOf<NewspaperFeed>(); val disIds = HashSet<String>(); val seen = HashSet<String>()
+            val upd = _newspapers.value.map { f ->
+                val k = GlobalNewsFeedCatalog.normalizeRssUrl(f.feedUrl); seen.add(k)
+                when { k in dis && f.enabled -> { disIds.add(f.id); f.copy(enabled = false) }; k in add && !f.enabled -> f.copy(enabled = true).also { act.add(it) }; else -> f }
+            }.toMutableList()
+            for (r in toAdd) {
+                val u = normalizeHttpUrl(r.feedUrl) ?: continue
+                if (!seen.add(GlobalNewsFeedCatalog.normalizeRssUrl(u))) continue
+                r.copy(feedUrl = u, siteUrl = r.siteUrl?.let { normalizeHttpUrl(it) }, isUserAdded = true, enabled = true).withPerspective().also { upd.add(it); act.add(it) }
+            }
+            _newspapers.value = upd; writeFeeds(upd)
+            if (disIds.isNotEmpty()) _articles.value.filterNot { it.newspaperId in disIds }.also { _articles.value = it; writeArticles(it) }
+            act to disIds.size
+        }
+    }
+
     suspend fun removeNewspaper(id: String) = withContext(Dispatchers.IO) {
         val updated = _newspapers.value.filterNot { it.id == id }
         _newspapers.value = updated
@@ -423,6 +443,7 @@ class NewspaperRepository(context: Context) {
     suspend fun refreshArticles(
         targetFeeds: List<NewspaperFeed> = _newspapers.value,
     ): Result<List<NewsArticleItem>> = withContext(Dispatchers.IO) {
+        val targetFeeds = targetFeeds.filter { it.enabled }
         if (targetFeeds.isEmpty()) return@withContext Result.success(_articles.value)
         runCatching {
             val now = System.currentTimeMillis()

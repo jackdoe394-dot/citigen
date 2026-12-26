@@ -33,12 +33,19 @@ object NewsArticleMerge {
         }
 
         val byUrl = HashMap<String, Int>()
+        val byImage = HashMap<String, MutableList<Int>>()
         val byTitle = HashMap<String, MutableList<Int>>()
         val buckets = HashMap<String, MutableList<Int>>()
         candidates.forEachIndexed { index, article ->
             val urlKey = NewsUrlNormalizer.key(article.articleUrl)
             if (urlKey.isNotBlank()) {
                 byUrl.putIfAbsent(urlKey, index)?.let { union(it, index) }
+            }
+            val ik = imageDedupeKey(article.imageUrl)
+            if (ik.isNotBlank()) {
+                val g = byImage.getOrPut(ik) { mutableListOf() }
+                g.firstOrNull { canMergeByImage(candidates[it], article) }?.let { union(it, index) }
+                g.add(index)
             }
             val titleKey = newsTitleKey(article.title)
             if (titleKey.isNotBlank()) {
@@ -127,6 +134,17 @@ object NewsArticleMerge {
         return overlap >= 0.55f
     }
 
+    private fun imageDedupeKey(u: String?): String {
+        val c = NewsUrlNormalizer.canonical(u).substringBefore('?').lowercase()
+        return if (c.isBlank() || listOf("logo","default","placeholder","avatar","icon","favicon").any { c.contains(it) }) "" else c
+    }
+    private fun canMergeByImage(a: NewsArticleItem, b: NewsArticleItem): Boolean {
+        val t1 = a.publishedAtEpochMs.takeIf { it > 0 } ?: a.fetchedAtEpochMs
+        val t2 = b.publishedAtEpochMs.takeIf { it > 0 } ?: b.fetchedAtEpochMs
+        if (kotlin.math.abs(t1 - t2) > 3 * 86_400_000L) return false
+        val x = newsTokens("${a.title} ${a.summary}").toSet(); val y = newsTokens("${b.title} ${b.summary}").toSet()
+        return x.isNotEmpty() && y.isNotEmpty() && x.intersect(y).size.toFloat() / minOf(x.size, y.size) >= 0.35f
+    }
     private fun similar(first: String, second: String): Boolean {
         val a = newsTokens(first).toSet()
         val b = newsTokens(second).toSet()

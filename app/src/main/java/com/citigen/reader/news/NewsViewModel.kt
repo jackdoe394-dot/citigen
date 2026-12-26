@@ -327,6 +327,14 @@ class NewsViewModel(
         }
     }
 
+    suspend fun applyDiscoverFeedChanges(toAdd: List<NewspaperFeed>, toDisableUrls: Set<String>): Result<Int> =
+        repository.applyDiscoverFeedChanges(toAdd, toDisableUrls).map { (added, dis) ->
+            val msg = listOfNotNull(if (added.isNotEmpty()) "enabled ${added.size}" else null, if (dis > 0) "disabled $dis" else null).joinToString(", ")
+            if (msg.isNotEmpty()) _messages.emit("Feeds updated: $msg")
+            if (added.isNotEmpty()) viewModelScope.launch { repository.refreshArticles(added) }
+            added.size + dis
+        }
+
     suspend fun importNewspapers(feeds: List<NewspaperFeed>): Result<Int> {
         return repository.addNewspapers(feeds).map { added ->
             if (added.isNotEmpty()) {
