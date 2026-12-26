@@ -34,6 +34,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Favorite
@@ -343,28 +344,41 @@ private fun RadioFilterHeader(
     val sortLabel = sortOptions.firstOrNull { it.first == state.sortOrder }?.second ?: "Sort"
 
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        OutlinedTextField(
-            value = state.query,
-            onValueChange = viewModel::setQuery,
-            placeholder = { Text("Search name, tag, or stream URL…", maxLines = 1, overflow = TextOverflow.Ellipsis) },
-            singleLine = true,
-            shape = RoundedCornerShape(14.dp),
-            modifier = Modifier.fillMaxWidth(),
-            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-            keyboardActions = KeyboardActions(onSearch = { viewModel.search() }),
-            leadingIcon = {
-                IconButton(onClick = viewModel::search) {
-                    Icon(Icons.Filled.Search, contentDescription = "Search")
+        Surface(
+            shape = RoundedCornerShape(10.dp),
+            color = SciFiPanel.copy(alpha = 0.45f),
+            border = androidx.compose.foundation.BorderStroke(1.dp, ModernTokens.SubtleBorder),
+            modifier = Modifier.fillMaxWidth().heightIn(min = 38.dp),
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 3.dp),
+            ) {
+                IconButton(onClick = viewModel::search, modifier = Modifier.size(30.dp)) {
+                    Icon(Icons.Filled.Search, contentDescription = "Search", tint = ModernTokens.TextPrimary, modifier = Modifier.size(18.dp))
                 }
-            },
-            trailingIcon = {
+                Box(modifier = Modifier.weight(1f).padding(horizontal = 2.dp), contentAlignment = Alignment.CenterStart) {
+                    if (state.query.isEmpty()) {
+                        Text("Search name, tag, or stream URL…", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
+                    }
+                    androidx.compose.foundation.text.BasicTextField(
+                        value = state.query,
+                        onValueChange = viewModel::setQuery,
+                        singleLine = true,
+                        textStyle = MaterialTheme.typography.bodyMedium.copy(color = ModernTokens.TextPrimary),
+                        cursorBrush = androidx.compose.ui.graphics.SolidColor(LocalAppTheme.current.accent),
+                        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                        keyboardActions = KeyboardActions(onSearch = { viewModel.search() }),
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                }
                 if (state.query.isNotBlank()) {
-                    IconButton(onClick = { viewModel.setQuery("") }) {
-                        Icon(Icons.Filled.Close, contentDescription = "Clear search")
+                    IconButton(onClick = { viewModel.setQuery("") }, modifier = Modifier.size(28.dp)) {
+                        Icon(Icons.Filled.Close, contentDescription = "Clear search", tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(16.dp))
                     }
                 }
-            },
-        )
+            }
+        }
 
         Row(
             horizontalArrangement = Arrangement.spacedBy(6.dp),

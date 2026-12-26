@@ -42,6 +42,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.Delete
@@ -229,16 +230,42 @@ fun LibraryScreen(
             }
         }
         Column(modifier = Modifier.padding(innerPadding).fillMaxSize().nestedScroll(filterScrollConnection)) {
-            OutlinedTextField(
-                value = query.text,
-                onValueChange = viewModel::setQueryText,
+            Surface(
+                shape = RoundedCornerShape(10.dp),
+                color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f),
+                border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 8.dp),
-                singleLine = true,
-                placeholder = { Text("Search title or author") },
-                leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
-            )
+                    .padding(horizontal = 16.dp, vertical = 4.dp)
+                    .heightIn(min = 38.dp),
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 3.dp),
+                ) {
+                    Box(modifier = Modifier.size(30.dp), contentAlignment = Alignment.Center) {
+                        Icon(Icons.Filled.Search, contentDescription = null, tint = MaterialTheme.colorScheme.onSurface, modifier = Modifier.size(18.dp))
+                    }
+                    Box(modifier = Modifier.weight(1f).padding(horizontal = 2.dp), contentAlignment = Alignment.CenterStart) {
+                        if (query.text.isEmpty()) {
+                            Text("Search title or author", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
+                        }
+                        androidx.compose.foundation.text.BasicTextField(
+                            value = query.text,
+                            onValueChange = viewModel::setQueryText,
+                            singleLine = true,
+                            textStyle = MaterialTheme.typography.bodyMedium.copy(color = MaterialTheme.colorScheme.onSurface),
+                            cursorBrush = androidx.compose.ui.graphics.SolidColor(MaterialTheme.colorScheme.primary),
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                    }
+                    if (query.text.isNotBlank()) {
+                        IconButton(onClick = { viewModel.setQueryText("") }, modifier = Modifier.size(28.dp)) {
+                            Icon(Icons.Filled.Close, contentDescription = "Clear search", tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(16.dp))
+                        }
+                    }
+                }
+            }
 
             ModernLibraryLayoutBar(
                 current = libraryLayout,

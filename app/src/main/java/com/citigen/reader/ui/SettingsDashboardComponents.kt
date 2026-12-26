@@ -57,6 +57,7 @@ enum class SettingsSubWindow {
     SCIENCE_DBS,
     FONTS_DICTIONARY_GOALS,
     GENERAL_BACKUP_DIAGNOSTICS,
+    CONTACT,
 }
 
 object ExecutiveSettingsTokens {

@@ -413,6 +413,14 @@ fun SettingsScreen(
                     statusSummary = systemStatusSummary,
                     onClick = { activeSubWindow = SettingsSubWindow.GENERAL_BACKUP_DIAGNOSTICS },
                 )
+                SettingsDashboardTile(
+                    title = "Contact",
+                    subtitle = "Reach out on Telegram (@provision74) or Reddit (u/Sad_Sympathy_217) for feedback, bug reports, or questions.",
+                    icon = Icons.Outlined.Hub,
+                    accent = Color(0xFF38BDF8),
+                    statusSummary = "Telegram · Reddit",
+                    onClick = { activeSubWindow = SettingsSubWindow.CONTACT },
+                )
             } else {
                 SettingsSubWindowHeader(
                     title = when (activeSubWindow) {
@@ -421,10 +429,42 @@ fun SettingsScreen(
                         SettingsSubWindow.SCIENCE_DBS -> "Science Databases & Academic Access"
                         SettingsSubWindow.FONTS_DICTIONARY_GOALS -> "Typography, Reference & Reading Targets"
                         SettingsSubWindow.GENERAL_BACKUP_DIAGNOSTICS -> "System, Backup & Diagnostics"
+                        SettingsSubWindow.CONTACT -> "Contact"
                         SettingsSubWindow.DASHBOARD -> "Reader settings"
                     },
                     onBack = { activeSubWindow = SettingsSubWindow.DASHBOARD },
                 )
+            }
+
+            if (activeSubWindow == SettingsSubWindow.CONTACT) {
+                val openLink: (String) -> Unit = { url ->
+                    runCatching {
+                        context.startActivity(
+                            android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(url))
+                                .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK),
+                        )
+                    }
+                }
+                val copyText: (String, String) -> Unit = { label, value ->
+                    val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
+                    cm?.setPrimaryClip(ClipData.newPlainText(label, value))
+                }
+                SettingSection("Telegram") {
+                    Text("@provision74", style = MaterialTheme.typography.titleSmall, color = Color.White)
+                    Text("https://t.me/provision74", style = MaterialTheme.typography.bodySmall, color = Color(0xFFD8E0EA))
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                        Button(onClick = { openLink("https://t.me/provision74") }, modifier = Modifier.weight(1f)) { Text("Open Telegram") }
+                        OutlinedButton(onClick = { copyText("Telegram", "@provision74") }) { Text("Copy") }
+                    }
+                }
+                SettingSection("Reddit") {
+                    Text("u/Sad_Sympathy_217", style = MaterialTheme.typography.titleSmall, color = Color.White)
+                    Text("https://www.reddit.com/user/Sad_Sympathy_217", style = MaterialTheme.typography.bodySmall, color = Color(0xFFD8E0EA))
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                        Button(onClick = { openLink("https://www.reddit.com/user/Sad_Sympathy_217") }, modifier = Modifier.weight(1f)) { Text("Open Reddit") }
+                        OutlinedButton(onClick = { copyText("Reddit", "u/Sad_Sympathy_217") }) { Text("Copy") }
+                    }
+                }
             }
 
             if (activeSubWindow == SettingsSubWindow.GENERAL_BACKUP_DIAGNOSTICS) {
