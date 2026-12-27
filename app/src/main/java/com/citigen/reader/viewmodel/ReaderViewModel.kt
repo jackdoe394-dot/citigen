@@ -267,12 +267,9 @@ class ReaderViewModel(
                         scannedDocument = status.scanned,
                         // Prompt on every open of a scanned document; only an
                         // explicit "Don't show me again" tick suppresses it.
-                        scannedPrompt = false,
+                        scannedPrompt = status.scanned && !status.ready && !status.dontShowAgain,
                         ocrReady = status.ready || state.ocrReady,
                     )
-                }
-                if (status.scanned && !status.ready) {
-                    OcrLayerService.startBuild(bookId, document)
                 }
             }
         }

@@ -94,17 +94,25 @@ object OcrLayerService {
             var pagesDone = 0
             try {
                 withContext(Dispatchers.IO) {
-                    for (page in 0 until total) {
-                        ensureActive()
-                        runCatching { TextExtractor.ensureOcrText(document, page) }
-                        pagesDone = page + 1
-                        _progress.value = OcrLayerProgress(
-                            running = true,
-                            bookId = bookId,
-                            pagesDone = pagesDone,
-                            pagesTotal = total,
-                        )
-                        yield()
+                    val prevPriority = runCatching { android.os.Process.getThreadPriority(android.os.Process.myTid()) }.getOrNull()
+                    runCatching { android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_BACKGROUND) }
+                    try {
+                        for (page in 0 until total) {
+                            ensureActive()
+                            runCatching { TextExtractor.ensureOcrText(document, page) }
+                            pagesDone = page + 1
+                            _progress.value = OcrLayerProgress(
+                                running = true,
+                                bookId = bookId,
+                                pagesDone = pagesDone,
+                                pagesTotal = total,
+                            )
+                            kotlinx.coroutines.delay(250L)
+                        }
+                    } finally {
+                        if (prevPriority != null) {
+                            runCatching { android.os.Process.setThreadPriority(prevPriority) }
+                        }
                     }
                 }
                 pathOf(document)?.let { ScannedBookStore.markReady(it, pagesDone, total) }
