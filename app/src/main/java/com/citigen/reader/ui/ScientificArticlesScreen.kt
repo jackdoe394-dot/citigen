@@ -1,6 +1,10 @@
 @file:OptIn(ExperimentalMaterial3Api::class)
 
 package com.citigen.reader.ui
+
+import com.citigen.reader.data.scientific.FeedMode
+import com.citigen.reader.data.scientific.PublicationWindow
+import com.citigen.reader.data.scientific.SubjectPreset
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.heightIn
@@ -307,6 +311,14 @@ private fun SearchCard(
             }
         }
         Row(modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+            ScienceMenuPill("Field: ${state.subjectPreset.shortLabel}", SubjectPreset.entries.toList(), { it.displayName }, viewModel::setSubjectPreset)
+            ScienceMenuPill(state.publicationWindow.label(), PublicationWindow.PRESETS, { it.label() }, viewModel::setPublicationWindow)
+            SciencePill("PDF only", selected = state.pdfOnly, onClick = { viewModel.setPdfOnly(!state.pdfOnly) })
+            SciencePill("All in field", selected = state.expandPresetSources, onClick = { viewModel.setExpandPresetSources(!state.expandPresetSources) })
+            SciencePill("Hot", selected = state.feedMode == FeedMode.HOT, onClick = { viewModel.loadTrending(FeedMode.HOT) })
+            SciencePill("Popular", selected = state.feedMode == FeedMode.POPULAR, onClick = { viewModel.loadTrending(FeedMode.POPULAR) })
+        }
+        Row(modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
             ScienceMenuPill(state.searchType.displayName, ScientificSearchType.entries.toList(), { it.displayName }, viewModel::setSearchType)
             ScienceMenuPill(state.source.displayName, ScientificSource.entries.filter { it != ScientificSource.WEB_SEARCH }, { it.displayName }, viewModel::setSource)
             ScienceMenuPill("Sort: ${sortMode.label}", ScienceSortMode.entries.toList(), { it.label }, onSortSelected)
@@ -314,7 +326,7 @@ private fun SearchCard(
             SciencePill(dbPill, selected = state.activeFilterCount > 0, onClick = onOpenResearchDirectory)
         }
         Row(modifier = Modifier.fillMaxWidth().padding(horizontal = 2.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
-            val status = if (state.source != ScientificSource.ALL) "Searching ${state.source.displayName}" else "$activeDbs databases active"
+            val status = state.activeRouteNote ?: if (state.source != ScientificSource.ALL) "Searching ${state.source.displayName}" else "${state.subjectPreset.shortLabel} preset · $activeDbs total DBs"
             Text(status, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
             Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.clip(RoundedCornerShape(6.dp)).clickable(onClick = onOpenResearchDirectory).padding(horizontal = 4.dp, vertical = 2.dp)) {
                 Text("Directory", style = MaterialTheme.typography.labelSmall, color = accent, maxLines = 1, softWrap = false)

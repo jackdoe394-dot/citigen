@@ -4,47 +4,98 @@ import java.text.Normalizer
 import java.util.Locale
 
 /**
- * Merges the same work when several catalogs return it. DOI is the strongest
- * key; title + year is the fallback for sources without DOIs. The richer record
- * becomes the primary one and the other catalogs are kept as labels so the user
- * can see that a result came from more than one source.
+ * Merges identical works across catalogs (DOI first, normalized title + year second),
+ * applies post-merge PublicationWindow / PDF-only filters, and ranks via BM25 or recency.
  */
 object ScientificArticleDeduper {
-    private val sourcePriority = mapOf(
+    private val sourcePriority: Map<ScientificSource, Int> = mapOf(
         ScientificSource.OPENALEX to 8,
         ScientificSource.OPENAIRE to 8,
         ScientificSource.CROSSREF to 7,
         ScientificSource.SEMANTIC_SCHOLAR to 7,
-        ScientificSource.CORE to 6,
-        ScientificSource.ERIC to 5,
-        ScientificSource.DPLA to 4,
         ScientificSource.DOAJ to 7,
+        ScientificSource.ELIFE to 7,
+        ScientificSource.SCOPUS to 7,
+        ScientificSource.LENS to 7,
+        ScientificSource.CORE to 6,
         ScientificSource.EUROPE_PMC to 6,
+        ScientificSource.HAL to 6,
+        ScientificSource.OSTI to 6,
+        ScientificSource.WORLD_BANK to 6,
         ScientificSource.PUBMED to 5,
+        ScientificSource.ERIC to 5,
+        ScientificSource.USGS to 5,
+        ScientificSource.PSYARXIV to 5,
+        ScientificSource.BIORXIV_MEDRXIV to 5,
+        ScientificSource.NASA_ADS to 5,
+        ScientificSource.ZENODO to 5,
         ScientificSource.ARXIV to 4,
+        ScientificSource.DPLA to 4,
+        ScientificSource.CLINICAL_TRIALS to 4,
+        ScientificSource.FEDERAL_REGISTER to 4,
+        ScientificSource.SMITHSONIAN to 4,
+        ScientificSource.LIBRARY_OF_CONGRESS to 4,
+        ScientificSource.TROVE to 4,
+        ScientificSource.PUBCHEM to 3,
+        ScientificSource.GBIF to 3,
+        ScientificSource.CATALOGUE_OF_LIFE to 3,
+        ScientificSource.SCHOLARPEDIA to 3,
+        ScientificSource.CHRONICLING_AMERICA to 3,
+        ScientificSource.GWOSC to 3,
+        ScientificSource.OPEN_CONTEXT to 3,
+        ScientificSource.TDAR to 3,
         ScientificSource.OPENEDITION to 2,
+        ScientificSource.PLEIADES to 2,
+        ScientificSource.PAPYRI to 2,
+        ScientificSource.ORACC to 2,
+        ScientificSource.CDLI to 2,
+        ScientificSource.SEFARIA to 2,
+        ScientificSource.CHINESE_TEXT to 2,
+        ScientificSource.MET_MUSEUM to 2,
+        ScientificSource.GUTENBERG to 2,
         ScientificSource.EUROPEANA to 1,
         ScientificSource.PRIMARY_SOURCES to 0,
+        ScientificSource.WEB_SEARCH to 0,
     )
 
-    fun dedupe(articles: List<ScientificArticle>, query: String = ""): List<ScientificArticle> {
+    internal fun priorityOf(source: ScientificSource): Int = sourcePriority[source] ?: 0
+
+    fun dedupe(
+        articles: List<ScientificArticle>,
+        query: String = "",
+        window: PublicationWindow = PublicationWindow.AnyTime,
+        pdfOnly: Boolean = false,
+        feedMode: FeedMode = FeedMode.BEST_MATCH,
+    ): List<ScientificArticle> {
         val groups = LinkedHashMap<String, MutableList<ScientificArticle>>()
         for (article in articles) {
             val key = key(article) ?: continue
             groups.getOrPut(key) { mutableListOf() }.add(article)
         }
-        val merged = groups.values.map(::merge)
+        var merged = groups.values.map(::merge)
+        if (window.isActive) {
+            merged = merged.filter { window.matchesYear(it.year) }
+        }
+        if (pdfOnly) {
+            merged = merged.filter { !it.pdfUrl.isNullOrBlank() }
+        }
         val relevanceScores = if (query.isNotBlank()) {
             Bm25ArticleScorer.scoreAll(merged, query)
         } else {
             emptyMap()
         }
 
-        return merged.sortedWith(
-            compareByDescending<ScientificArticle> {
+        val comparator = when (feedMode) {
+            FeedMode.RECENT -> compareByDescending<ScientificArticle> {
+                PublicationWindow.extractYear(it.year) ?: Int.MIN_VALUE
+            }.thenByDescending {
                 (relevanceScores[it.id] ?: 0.0) + score(it).toDouble()
-            }.thenBy { it.title.lowercase(Locale.ROOT) },
-        )
+            }.thenBy { it.title.lowercase(Locale.ROOT) }
+            else -> compareByDescending<ScientificArticle> {
+                (relevanceScores[it.id] ?: 0.0) + score(it).toDouble()
+            }.thenBy { it.title.lowercase(Locale.ROOT) }
+        }
+        return merged.sortedWith(comparator)
     }
 
     private fun key(article: ScientificArticle): String? {
@@ -78,7 +129,10 @@ object ScientificArticleDeduper {
             doi = primary.doi ?: group.firstNotNullOfOrNull { it.doi },
             pdfUrl = primary.pdfUrl ?: group.firstNotNullOfOrNull { it.pdfUrl },
             landingUrl = primary.landingUrl ?: group.firstNotNullOfOrNull { it.landingUrl },
-            abstractText = (listOfNotNull(primary.abstractText) + group.mapNotNull { it.abstractText }).map { it.trim() }.filter { it.isNotBlank() }.maxByOrNull { it.length },
+            abstractText = (listOfNotNull(primary.abstractText) + group.mapNotNull { it.abstractText })
+                .map { it.trim() }
+                .filter { it.isNotBlank() }
+                .maxByOrNull { it.length },
             year = primary.year ?: group.firstNotNullOfOrNull { it.year },
             authors = primary.authors.ifEmpty {
                 group.firstNotNullOfOrNull { it.authors.takeIf { list -> list.isNotEmpty() } }.orEmpty()

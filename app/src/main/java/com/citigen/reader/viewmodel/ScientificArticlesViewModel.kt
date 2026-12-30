@@ -13,7 +13,11 @@ import com.citigen.reader.data.scientific.ScientificArticleDeduper
 import com.citigen.reader.data.scientific.ScientificArticlesRepository
 import com.citigen.reader.data.scientific.ScientificSearchKeys
 import com.citigen.reader.data.scientific.ScientificSearchType
+import com.citigen.reader.data.scientific.FeedMode
+import com.citigen.reader.data.scientific.PublicationWindow
 import com.citigen.reader.data.scientific.ScientificSource
+import com.citigen.reader.data.scientific.ScientificSubjectRouter
+import com.citigen.reader.data.scientific.SubjectPreset
 import com.citigen.reader.data.scientific.SnowballResult
 import com.citigen.reader.data.scientific.WebArticleExtractor
 import com.citigen.reader.data.scientific.WebArticlePdfRenderer
@@ -69,6 +73,12 @@ data class ScientificArticlesUiState(
     val message: String? = null,
     /** Shows only results whose PDF is already saved on the phone. */
     val downloadedOnly: Boolean = false,
+    val subjectPreset: SubjectPreset = SubjectPreset.GENERAL,
+    val publicationWindow: PublicationWindow = PublicationWindow.AnyTime,
+    val pdfOnly: Boolean = false,
+    val expandPresetSources: Boolean = false,
+    val feedMode: FeedMode = FeedMode.BEST_MATCH,
+    val activeRouteNote: String? = null,
 ) {
     /** True when the search covers the databases chosen in the research filters. */
     val searchingSelectedDatabases: Boolean
@@ -261,6 +271,48 @@ class ScientificArticlesViewModel(
         _uiState.update { it.copy(downloadedOnly = value) }
     }
 
+    fun setSubjectPreset(preset: SubjectPreset) {
+        _uiState.update { it.copy(subjectPreset = preset, source = ScientificSource.ALL, feedMode = FeedMode.BEST_MATCH, message = null) }
+        if (_uiState.value.query.isNotBlank()) search()
+    }
+
+    fun setPublicationWindow(window: PublicationWindow) {
+        _uiState.update { it.copy(publicationWindow = window, message = null) }
+        if (_uiState.value.query.isNotBlank()) search()
+    }
+
+    fun setPdfOnly(value: Boolean) {
+        _uiState.update { it.copy(pdfOnly = value, message = null) }
+        if (_uiState.value.query.isNotBlank()) search()
+    }
+
+    fun setExpandPresetSources(value: Boolean) {
+        _uiState.update { it.copy(expandPresetSources = value, message = null) }
+        if (_uiState.value.query.isNotBlank()) search()
+    }
+
+    fun loadTrending(mode: FeedMode = FeedMode.HOT) {
+        searchJob?.cancel()
+        val gen = ++searchGeneration
+        _uiState.update {
+            it.copy(isSearching = true, feedMode = mode, results = emptyList(), message = null, activeRouteNote = "HF Daily Papers · ${mode.displayName}")
+        }
+        searchJob = viewModelScope.launch {
+            repository.fetchTrendingPapers(feedMode = mode).fold(
+                onSuccess = { list ->
+                    if (gen != searchGeneration) return@launch
+                    val filtered = if (_uiState.value.pdfOnly) list.filter { !it.pdfUrl.isNullOrBlank() } else list
+                    val dl = withContext(Dispatchers.IO) { filtered.map { it.id }.filter(repository::isDownloaded).toSet() }
+                    _uiState.update { it.copy(isSearching = false, results = filtered, downloadedIds = dl, message = if (filtered.isEmpty()) "No trending papers returned right now." else null) }
+                },
+                onFailure = { err ->
+                    if (gen != searchGeneration) return@launch
+                    _uiState.update { it.copy(isSearching = false, message = err.message ?: "Trending feed failed") }
+                },
+            )
+        }
+    }
+
     /** Runs the route's initial query once; returning from a reader is a no-op. */
     fun autoSearchOnce() {
         if (initialSearchHandled) return
@@ -296,15 +348,32 @@ class ScientificArticlesViewModel(
 
         searchJob?.cancel()
         val generation = ++searchGeneration
-        searchJob = viewModelScope.launch {
-            val selected = if (state.source == ScientificSource.ALL) {
-                state.selectedSources.ifEmpty { repository.defaultSources() }
-            } else {
-                listOf(state.source)
+        val activeFeed = if (state.feedMode == FeedMode.HOT || state.feedMode == FeedMode.POPULAR) FeedMode.BEST_MATCH else state.feedMode
+        val useSmart = state.source == ScientificSource.ALL && state.activeFilterCount == 0
+        val explicit = when {
+            state.source != ScientificSource.ALL -> listOf(state.source)
+            state.activeFilterCount > 0 -> state.selectedSources.ifEmpty { repository.defaultSources() }
+            else -> null
+        }
+        val plan = ScientificSubjectRouter.resolvePlan(query, state.subjectPreset, state.publicationWindow, state.expandPresetSources, explicit)
+        val selected = plan.apiSources.ifEmpty { explicit ?: repository.defaultSources() }
+        val routeNote = buildString {
+            when {
+                plan.directIdentifier != null -> append("Direct ID · ${selected.size} APIs")
+                state.source != ScientificSource.ALL -> append(state.source.displayName)
+                useSmart -> append("${state.subjectPreset.shortLabel} · ${selected.size} APIs")
+                else -> append("Custom filters · ${selected.size} APIs")
             }
+            if (state.publicationWindow.isActive) append(" · ${state.publicationWindow.label()}")
+            if (plan.skippedTimeless.isNotEmpty()) append(" · ${plan.skippedTimeless.size} timeless skipped")
+            if (plan.skippedPaused.isNotEmpty()) append(" · ${plan.skippedPaused.size} cooling down")
+        }
+        searchJob = viewModelScope.launch {
             _uiState.update {
                 it.copy(
                     isSearching = true,
+                    feedMode = activeFeed,
+                    activeRouteNote = routeNote,
                     message = null,
                     results = emptyList(),
                     totalSources = selected.size,
@@ -338,6 +407,9 @@ class ScientificArticlesViewModel(
                 val merged = ScientificArticleDeduper.dedupe(
                     accumulated.values.flatten(),
                     query = query,
+                    window = state.publicationWindow,
+                    pdfOnly = state.pdfOnly,
+                    feedMode = activeFeed,
                 )
                 _uiState.update {
                     it.copy(
@@ -350,7 +422,23 @@ class ScientificArticlesViewModel(
                 }
             }
 
-            val outcome = if (state.source == ScientificSource.ALL) {
+            val outcome = if (useSmart) {
+                repository.searchSmart(
+                    query = query,
+                    preset = state.subjectPreset,
+                    window = state.publicationWindow,
+                    feedMode = activeFeed,
+                    pdfOnly = state.pdfOnly,
+                    expandAll = state.expandPresetSources,
+                    searchType = state.searchType,
+                    perSourceLimit = 8,
+                    keys = keys,
+                    curatedOnly = state.curatedOnly,
+                    allDirectoryResources = ResearchDirectoryData.resources,
+                    onWebPartial = { resource, list -> publishPartial("web:${resource.id}", list) },
+                    onPartial = { source, list -> publishPartial("api:${source.name}", list) },
+                )
+            } else if (state.source == ScientificSource.ALL) {
                 repository.searchSelected(
                     query = query,
                     sources = selected,
@@ -360,12 +448,12 @@ class ScientificArticlesViewModel(
                     curatedOnly = state.curatedOnly,
                     webResources = state.selectedWebResources,
                     fallbackResources = ResearchDirectoryData.resources,
-                    onWebPartial = { resource, list ->
-                        publishPartial("web:${resource.id}", list)
-                    },
-                    onPartial = { source, list ->
-                        publishPartial("api:${source.name}", list)
-                    },
+                    onWebPartial = { resource, list -> publishPartial("web:${resource.id}", list) },
+                    onPartial = { source, list -> publishPartial("api:${source.name}", list) },
+                    window = state.publicationWindow,
+                    feedMode = activeFeed,
+                    pdfOnly = state.pdfOnly,
+                    preset = state.subjectPreset,
                 )
             } else {
                 // Every source - keyed or keyless - goes through the same
@@ -387,6 +475,10 @@ class ScientificArticlesViewModel(
                     onPartial = { source, list ->
                         publishPartial("api:${source.name}", list)
                     },
+                    window = state.publicationWindow,
+                    feedMode = activeFeed,
+                    pdfOnly = state.pdfOnly,
+                    preset = state.subjectPreset,
                 )
             }
             if (generation != searchGeneration) return@launch

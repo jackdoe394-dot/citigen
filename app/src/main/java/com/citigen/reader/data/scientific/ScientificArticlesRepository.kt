@@ -153,6 +153,10 @@ class ScientificArticlesRepository(context: Context) {
         onPartial: ((ScientificSource, List<ScientificArticle>) -> Unit)? = null,
         onWebPartial: ((ResearchResource, List<ScientificArticle>) -> Unit)? = null,
         onStatusSummary: ((SearchStatusSummary) -> Unit)? = null,
+        window: PublicationWindow = PublicationWindow.AnyTime,
+        feedMode: FeedMode = FeedMode.BEST_MATCH,
+        pdfOnly: Boolean = false,
+        preset: SubjectPreset = SubjectPreset.GENERAL,
     ): Result<List<ScientificArticle>> = withContext(Dispatchers.IO) {
         runCatching {
             val trimmed = query.trim()
@@ -169,6 +173,10 @@ class ScientificArticlesRepository(context: Context) {
                     curatedOnly = curatedOnly,
                     onPartial = onPartial,
                     onStatusSummary = onStatusSummary,
+                    window = window,
+                    feedMode = feedMode,
+                    pdfOnly = pdfOnly,
+                    preset = preset,
                 )
             }
             val webSearch = async {
@@ -214,7 +222,126 @@ class ScientificArticlesRepository(context: Context) {
             val enriched = runCatching {
                 UnpaywallEnricher.enrich(articles = deduped, mailto = MAILTO)
             }.getOrDefault(deduped)
-            ScientificArticleDeduper.dedupe(articles = enriched, query = trimmed)
+            ScientificArticleDeduper.dedupe(
+                articles = enriched,
+                query = trimmed,
+                window = window,
+                pdfOnly = pdfOnly,
+                feedMode = feedMode,
+            )
+        }
+    }
+
+    /**
+     * Subject-routed smart search across APIs + web directory resources with
+     * DirectIdentifier fast-path, PublicationWindow filtering, PDF-only toggle,
+     * FeedMode sorting, and bounded in-memory caching.
+     */
+    suspend fun searchSmart(
+        query: String,
+        preset: SubjectPreset = SubjectPreset.GENERAL,
+        window: PublicationWindow = PublicationWindow.AnyTime,
+        feedMode: FeedMode = FeedMode.BEST_MATCH,
+        pdfOnly: Boolean = false,
+        expandAll: Boolean = false,
+        searchType: ScientificSearchType = ScientificSearchType.ALL,
+        perSourceLimit: Int = 8,
+        keys: ScientificSearchKeys = ScientificSearchKeys(),
+        curatedOnly: Boolean = false,
+        allDirectoryResources: List<ResearchResource> = emptyList(),
+        onPartial: ((ScientificSource, List<ScientificArticle>) -> Unit)? = null,
+        onWebPartial: ((ResearchResource, List<ScientificArticle>) -> Unit)? = null,
+        onStatusSummary: ((SearchStatusSummary) -> Unit)? = null,
+    ): Result<List<ScientificArticle>> = withContext(Dispatchers.IO) {
+        runCatching {
+            val trimmed = query.trim()
+            if (trimmed.isEmpty()) return@runCatching emptyList()
+            val cacheKey = ScientificSearchCache.buildKey(trimmed, preset, window, expandAll, searchType)
+            ScientificSearchCache.get(cacheKey)?.let { cached ->
+                return@runCatching ScientificArticleDeduper.dedupe(
+                    articles = cached,
+                    query = trimmed,
+                    window = window,
+                    pdfOnly = pdfOnly,
+                    feedMode = feedMode,
+                )
+            }
+            val plan = ScientificSubjectRouter.resolvePlan(
+                query = trimmed,
+                preset = preset,
+                window = window,
+                expandAll = expandAll,
+            )
+            val webHits = if (plan.directIdentifier == null && allDirectoryResources.isNotEmpty()) {
+                ScientificSubjectRouter.matchingWebResources(preset, allDirectoryResources, window, expandAll)
+            } else {
+                emptyList()
+            }
+            val raw = searchSelected(
+                query = trimmed,
+                sources = plan.apiSources,
+                searchType = searchType,
+                perSourceLimit = perSourceLimit,
+                keys = keys,
+                curatedOnly = curatedOnly,
+                webResources = webHits,
+                fallbackResources = allDirectoryResources,
+                onPartial = onPartial,
+                onWebPartial = onWebPartial,
+                onStatusSummary = onStatusSummary,
+                window = window,
+                feedMode = feedMode,
+                pdfOnly = pdfOnly,
+                preset = preset,
+            ).getOrThrow()
+            ScientificSearchCache.put(cacheKey, raw)
+            ScientificArticleDeduper.dedupe(
+                articles = raw,
+                query = trimmed,
+                window = window,
+                pdfOnly = pdfOnly,
+                feedMode = feedMode,
+            )
+        }
+    }
+
+    /** Didakt-style Hot (weekly) / Popular (monthly) trending arXiv feed via Hugging Face Daily Papers. */
+    suspend fun fetchTrendingPapers(
+        feedMode: FeedMode = FeedMode.HOT,
+        maxResults: Int = 20,
+    ): Result<List<ScientificArticle>> = withContext(Dispatchers.IO) {
+        runCatching {
+            val hfJson = httpGetJson(DidaktProviders.buildDailyPapersUrl(feedMode), "HF Daily Papers")
+            val ids = DidaktProviders.parseDailyPaperArxivIds(hfJson, maxResults)
+            if (ids.isEmpty()) return@runCatching emptyList()
+            val atomUrl = "https://export.arxiv.org/api/query?id_list=${encode(ids.joinToString(","))}"
+            val xml = httpGet(atomUrl, "arXiv")
+            val doc = Jsoup.parse(xml, "https://arxiv.org", Parser.xmlParser())
+            val byId = HashMap<String, ScientificArticle>()
+            for (entry in doc.select("entry")) {
+                val rawId = entry.selectFirst("id")?.text().orEmpty()
+                val arxivId = rawId.substringAfterLast("/abs/").substringAfterLast("/").substringBefore('v')
+                val title = entry.selectFirst("title")?.text()?.replace(Regex("\\s+"), " ")?.trim().orEmpty()
+                if (arxivId.isBlank() || title.isBlank()) continue
+                val authors = entry.select("author name").map { it.text().trim() }.filter { it.isNotEmpty() }
+                val summary = entry.selectFirst("summary")?.text()?.replace(Regex("\\s+"), " ")?.trim()
+                val published = entry.selectFirst("published")?.text()?.take(4)
+                val pdf = entry.select("link[title=pdf]").attr("href").ifBlank { null }
+                    ?.replace("http://", "https://")
+                    ?: "https://arxiv.org/pdf/$arxivId.pdf"
+                byId[arxivId] = ScientificArticle(
+                    id = "arxiv_$arxivId",
+                    title = title,
+                    authors = authors,
+                    abstractText = summary,
+                    year = published,
+                    source = ScientificSource.ARXIV,
+                    pdfUrl = pdf,
+                    landingUrl = rawId.replace("http://", "https://").ifBlank { "https://arxiv.org/abs/$arxivId" },
+                    journal = "arXiv (HF Trending)",
+                )
+            }
+            ids.mapNotNull { byId[it] }
         }
     }
 
@@ -232,6 +359,10 @@ class ScientificArticlesRepository(context: Context) {
         curatedOnly: Boolean,
         onPartial: ((ScientificSource, List<ScientificArticle>) -> Unit)?,
         onStatusSummary: ((SearchStatusSummary) -> Unit)?,
+        window: PublicationWindow = PublicationWindow.AnyTime,
+        feedMode: FeedMode = FeedMode.BEST_MATCH,
+        pdfOnly: Boolean = false,
+        preset: SubjectPreset = SubjectPreset.GENERAL,
     ): List<ScientificArticle> = coroutineScope {
         val semaphore = Semaphore(10)
         val unique = sources.filter { it != ScientificSource.ALL }.distinct()
@@ -245,7 +376,7 @@ class ScientificArticlesRepository(context: Context) {
                     val found = try {
                         val response = withTimeoutOrNull(sourceTimeoutMillis(source)) {
                             searchOne(
-                                source, query, searchType, limit, keys, curatedOnly,
+                                source, query, searchType, limit, keys, curatedOnly, window, feedMode, pdfOnly, preset,
                             )
                         }
                         if (response == null) {
@@ -284,14 +415,18 @@ class ScientificArticlesRepository(context: Context) {
         limit: Int,
         keys: ScientificSearchKeys,
         curatedOnly: Boolean,
+        window: PublicationWindow = PublicationWindow.AnyTime,
+        feedMode: FeedMode = FeedMode.BEST_MATCH,
+        pdfOnly: Boolean = false,
+        preset: SubjectPreset = SubjectPreset.GENERAL,
     ): List<ScientificArticle> = when (source) {
         ScientificSource.ARXIV -> searchArxiv(query, searchType, limit)
-        ScientificSource.EUROPE_PMC -> searchEuropePmc(query, searchType, limit)
+        ScientificSource.EUROPE_PMC -> searchEuropePmc(query, searchType, limit, window, feedMode)
         ScientificSource.DOAJ -> searchDoaj(query, searchType, limit)
         ScientificSource.PUBMED -> searchPubMed(query, searchType, limit)
         ScientificSource.OPENALEX ->
-            searchOpenAlex(query, searchType, limit, keys.openAlexApiKey, curatedOnly)
-        ScientificSource.CROSSREF -> searchCrossref(query, searchType, limit)
+            searchOpenAlex(query, searchType, limit, keys.openAlexApiKey, curatedOnly, window, pdfOnly)
+        ScientificSource.CROSSREF -> searchCrossref(query, searchType, limit, window, feedMode)
         ScientificSource.OPENAIRE -> searchOpenAire(query, searchType, limit)
         ScientificSource.OPENEDITION -> searchOpenEdition(query, searchType, limit)
         ScientificSource.EUROPEANA ->
@@ -335,6 +470,12 @@ class ScientificArticlesRepository(context: Context) {
         ScientificSource.SCOPUS ->
             searchScopus(query, searchType, limit, keys.scopusApiKey)
         ScientificSource.LENS -> searchLens(query, limit, keys.lensApiToken)
+        ScientificSource.HAL -> DidaktProviders.parseHal(httpGetJson(DidaktProviders.buildHalUrl(query, searchType, limit, window, pdfOnly, feedMode, preset), "HAL"))
+        ScientificSource.OSTI -> DidaktProviders.parseOsti(httpGetJson(DidaktProviders.buildOstiUrl(query, limit, window), "OSTI.gov"))
+        ScientificSource.USGS -> DidaktProviders.parseUsgs(httpGetJson(DidaktProviders.buildUsgsUrl(query, limit, window), "USGS"))
+        ScientificSource.PSYARXIV -> DidaktProviders.parsePsyArxiv(httpGetJson(DidaktProviders.buildPsyArxivUrl(query, limit, window, feedMode), "PsyArXiv"))
+        ScientificSource.ELIFE -> DidaktProviders.parseElife(httpGetJson(DidaktProviders.buildElifeUrl(query, limit, window, feedMode), "eLife"))
+        ScientificSource.WORLD_BANK -> DidaktProviders.parseWorldBank(httpGetJson(DidaktProviders.buildWorldBankUrl(query, limit, window), "World Bank"))
         ScientificSource.WEB_SEARCH -> emptyList()
         ScientificSource.ALL -> emptyList()
     }
@@ -495,6 +636,8 @@ class ScientificArticlesRepository(context: Context) {
         query: String,
         searchType: ScientificSearchType,
         limit: Int,
+        window: PublicationWindow = PublicationWindow.AnyTime,
+        feedMode: FeedMode = FeedMode.BEST_MATCH,
     ): List<ScientificArticle> {
         val paramName = when (searchType) {
             ScientificSearchType.TITLE -> "query.title"
@@ -502,7 +645,10 @@ class ScientificArticlesRepository(context: Context) {
             ScientificSearchType.SUBJECT -> "query.container-title"
             ScientificSearchType.ALL -> "query"
         }
-        val url = "https://api.crossref.org/works?$paramName=${encode(query)}&rows=$limit&sort=relevance&order=desc&mailto=${encode(MAILTO)}"
+        val crFilters = buildList { window.fromIsoDate()?.let { add("from-pub-date:$it") }; window.toIsoDate()?.let { add("until-pub-date:$it") } }
+        val crFilterQ = if (crFilters.isNotEmpty()) "&filter=${encode(crFilters.joinToString(","))}" else ""
+        val crSort = if (feedMode == FeedMode.RECENT) "published" else "relevance"
+        val url = "https://api.crossref.org/works?$paramName=${encode(query)}$crFilterQ&rows=$limit&sort=$crSort&order=desc&mailto=${encode(MAILTO)}"
         val headers = mapOf("User-Agent" to "CITIGEN/1.0 (mailto:$MAILTO)")
         val root = runCatching { json.parseToJsonElement(httpGet(url, "Crossref", headers)).jsonObject }.getOrNull() ?: return emptyList()
         val items = root["message"]?.jsonObject?.get("items")?.jsonArray.orEmpty()
@@ -642,11 +788,14 @@ class ScientificArticlesRepository(context: Context) {
         query: String,
         searchType: ScientificSearchType,
         limit: Int,
+        window: PublicationWindow = PublicationWindow.AnyTime,
+        feedMode: FeedMode = FeedMode.BEST_MATCH,
     ): List<ScientificArticle> {
         val epmcQuery = BooleanQueryParser.toEuropePmc(query, searchType)
         // Always use resultType=lite to avoid heavy full-XML/MeSH serialization timeouts
         val url = "https://www.ebi.ac.uk/europepmc/webservices/rest/search" +
-            "?query=${encode("($epmcQuery) AND OPEN_ACCESS:Y")}" +
+            "?query=${encode("($epmcQuery) AND OPEN_ACCESS:Y" + (if (window.isActive) " AND FIRST_PDATE:[${window.fromIsoDate() ?: "*"} TO ${window.toIsoDate() ?: "*"}]" else ""))}" +
+            (if (feedMode == FeedMode.RECENT) "&sort=P_PDATE_D%20desc" else "") +
             "&resultType=lite&format=json&pageSize=$limit"
         val root = json.parseToJsonElement(httpGetJson(url, "Europe PMC")).jsonObject
         val results = root["resultList"]?.jsonObject?.get("result")?.jsonArray ?: return emptyList()
@@ -802,8 +951,13 @@ class ScientificArticlesRepository(context: Context) {
         limit: Int,
         apiKey: String?,
         curatedOnly: Boolean,
+        window: PublicationWindow = PublicationWindow.AnyTime,
+        pdfOnly: Boolean = false,
     ): List<ScientificArticle> {
         val filters = mutableListOf("is_oa:true")
+        if (pdfOnly) filters += "has_fulltext:true"
+        window.fromIsoDate()?.let { filters += "from_publication_date:$it" }
+        window.toIsoDate()?.let { filters += "to_publication_date:$it" }
         if (curatedOnly) {
             filters += "primary_location.source.issn:${CURATED_ISSNS.joinToString("|")}"
         }
@@ -2376,10 +2530,25 @@ class ScientificArticlesRepository(context: Context) {
         url: String,
         source: String,
         headers: Map<String, String> = emptyMap(),
-    ): String = try {
-        PublicBookHttp.get(url, headers)
-    } catch (error: Exception) {
-        throw IllegalStateException("${source} search failed: ${error.message ?: "network error"}", error)
+    ): String {
+        val gateKey = source.trim().lowercase(Locale.ROOT)
+        if (!PerSourceGate.acquire(gateKey)) {
+            val waitSec = (PerSourceGate.remainingCooldownMs(gateKey) / 1_000L).coerceAtLeast(1L)
+            throw IllegalStateException("$source is temporarily paused (${waitSec}s cooldown).")
+        }
+        return try {
+            val body = PublicBookHttp.get(url, headers)
+            PerSourceGate.recordSuccess(gateKey)
+            body
+        } catch (error: Exception) {
+            val msg = error.message.orEmpty()
+            when {
+                "429" in msg -> PerSourceGate.recordHttpStatus(gateKey, 429)
+                "503" in msg -> PerSourceGate.recordHttpStatus(gateKey, 503)
+                else -> PerSourceGate.recordFailure(gateKey)
+            }
+            throw IllegalStateException("$source search failed: ${error.message ?: "network error"}", error)
+        }
     }
 
     private fun JsonObject.text(key: String): String? =

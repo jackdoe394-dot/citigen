@@ -87,7 +87,7 @@ fun CitationBottomSheet(article: ScientificArticle, onDismiss: () -> Unit) {
                     Text(
                         text = citationText,
                         style = MaterialTheme.typography.bodyMedium.copy(
-                            fontFamily = if (selectedStyle == CitationStyle.BIBTEX) {
+                            fontFamily = if (selectedStyle == CitationStyle.BIBTEX || selectedStyle == CitationStyle.RIS) {
                                 FontFamily.Monospace
                             } else {
                                 FontFamily.Default

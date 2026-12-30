@@ -62,6 +62,14 @@ enum class ScientificSource(
     SCOPUS("Scopus", requiresApiKey = true),
     LENS("The Lens", requiresApiKey = true),
 
+    // Free open-access repositories and journals (Didakt parity).
+    HAL("HAL"),
+    OSTI("OSTI.gov"),
+    USGS("USGS"),
+    PSYARXIV("PsyArXiv"),
+    ELIFE("eLife"),
+    WORLD_BANK("World Bank"),
+
     /** Result produced by the web-search bridge for a database without an API. */
     WEB_SEARCH("Web"),
 }

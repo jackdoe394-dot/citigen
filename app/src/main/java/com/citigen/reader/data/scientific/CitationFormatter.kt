@@ -6,6 +6,7 @@ enum class CitationStyle(val label: String) {
     APA("APA 7"),
     MLA("MLA 9"),
     BIBTEX("BibTeX"),
+    RIS("RIS"),
 }
 
 object CitationFormatter {
@@ -14,6 +15,7 @@ object CitationFormatter {
         CitationStyle.APA -> formatApa(article)
         CitationStyle.MLA -> formatMla(article)
         CitationStyle.BIBTEX -> formatBibTex(article)
+        CitationStyle.RIS -> toRis(article)
     }
 
     fun formatApa(article: ScientificArticle): String = buildString {
@@ -227,5 +229,23 @@ object CitationFormatter {
             article.landingUrl?.takeIf { it.isNotBlank() }?.let { appendLine("  url = {$it},") }
             append("}")
         }
+    }
+
+    /** Standard RIS record for importing directly into Zotero, Mendeley, or EndNote. */
+    fun toRis(article: ScientificArticle): String = buildString {
+        appendLine("TY  - JOUR")
+        appendLine("TI  - ${article.title.replace("\r", " ").replace("\n", " ").trim()}")
+        article.authors.filter { it.isNotBlank() }.forEach { appendLine("AU  - ${it.trim()}") }
+        article.year?.trim()?.takeIf { it.isNotBlank() }?.let { appendLine("PY  - ${it.take(4)}") }
+        article.journal?.trim()?.takeIf { it.isNotBlank() }?.let { appendLine("JO  - $it") }
+        article.doi?.trim()?.takeIf { it.isNotBlank() }?.let { appendLine("DO  - $it") }
+        (article.pdfUrl ?: article.landingUrl)?.trim()?.takeIf { it.isNotBlank() }?.let {
+            appendLine("UR  - $it")
+        }
+        article.abstractText?.trim()?.takeIf { it.isNotBlank() }?.let {
+            appendLine("AB  - ${it.replace(Regex("\\s+"), " ")}")
+        }
+        appendLine("DB  - ${article.source.displayName}")
+        append("ER  - ")
     }
 }
