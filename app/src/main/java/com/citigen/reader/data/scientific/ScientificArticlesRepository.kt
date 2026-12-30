@@ -157,6 +157,9 @@ class ScientificArticlesRepository(context: Context) {
         feedMode: FeedMode = FeedMode.BEST_MATCH,
         pdfOnly: Boolean = false,
         preset: SubjectPreset = SubjectPreset.GENERAL,
+        page: Int = 1,
+        subFilter: PresetSubFilter? = null,
+        taxonomyNode: ScienceTaxonomyNode? = null,
     ): Result<List<ScientificArticle>> = withContext(Dispatchers.IO) {
         runCatching {
             val trimmed = query.trim()
@@ -176,7 +179,7 @@ class ScientificArticlesRepository(context: Context) {
                     window = window,
                     feedMode = feedMode,
                     pdfOnly = pdfOnly,
-                    preset = preset,
+                    preset = preset, page = page, subFilter = subFilter, taxonomyNode = taxonomyNode,
                 )
             }
             val webSearch = async {
@@ -252,11 +255,14 @@ class ScientificArticlesRepository(context: Context) {
         onPartial: ((ScientificSource, List<ScientificArticle>) -> Unit)? = null,
         onWebPartial: ((ResearchResource, List<ScientificArticle>) -> Unit)? = null,
         onStatusSummary: ((SearchStatusSummary) -> Unit)? = null,
+        page: Int = 1,
+        subFilter: PresetSubFilter? = null,
+        taxonomyNode: ScienceTaxonomyNode? = null,
     ): Result<List<ScientificArticle>> = withContext(Dispatchers.IO) {
         runCatching {
             val trimmed = query.trim()
             if (trimmed.isEmpty()) return@runCatching emptyList()
-            val cacheKey = ScientificSearchCache.buildKey(trimmed, preset, window, expandAll, searchType)
+            val cacheKey = ScientificSearchCache.buildKey("$trimmedert{}s=${subFilter?.id}|t=${taxonomyNode?.id}ert{}p=$page", preset, window, expandAll, searchType)
             ScientificSearchCache.get(cacheKey)?.let { cached ->
                 return@runCatching ScientificArticleDeduper.dedupe(
                     articles = cached,
@@ -266,17 +272,12 @@ class ScientificArticlesRepository(context: Context) {
                     feedMode = feedMode,
                 )
             }
-            val plan = ScientificSubjectRouter.resolvePlan(
-                query = trimmed,
-                preset = preset,
-                window = window,
-                expandAll = expandAll,
-            )
-            val webHits = if (plan.directIdentifier == null && allDirectoryResources.isNotEmpty()) {
-                ScientificSubjectRouter.matchingWebResources(preset, allDirectoryResources, window, expandAll)
-            } else {
-                emptyList()
-            }
+            val plan = ScientificSubjectRouter.resolvePlan(trimmed, preset, window, expandAll, null, subFilter, taxonomyNode)
+            val webSubs = taxonomyNode?.citigenWebSubjects?.takeIf { it.isNotEmpty() } ?: subFilter?.webSubjects.orEmpty()
+            val webHits = if (page == 1 && plan.directIdentifier == null && allDirectoryResources.isNotEmpty()) {
+                val matched = ScientificSubjectRouter.matchingWebResources(taxonomyNode?.preset ?: subFilter?.preset ?: preset, allDirectoryResources, window, expandAll)
+                if (webSubs.isEmpty()) matched else matched.filter { r -> r.subjects.any { it in webSubs } }.ifEmpty { matched }
+            } else emptyList()
             val raw = searchSelected(
                 query = trimmed,
                 sources = plan.apiSources,
@@ -292,7 +293,7 @@ class ScientificArticlesRepository(context: Context) {
                 window = window,
                 feedMode = feedMode,
                 pdfOnly = pdfOnly,
-                preset = preset,
+                preset = preset, page = page, subFilter = subFilter, taxonomyNode = taxonomyNode,
             ).getOrThrow()
             ScientificSearchCache.put(cacheKey, raw)
             ScientificArticleDeduper.dedupe(
@@ -363,6 +364,9 @@ class ScientificArticlesRepository(context: Context) {
         feedMode: FeedMode = FeedMode.BEST_MATCH,
         pdfOnly: Boolean = false,
         preset: SubjectPreset = SubjectPreset.GENERAL,
+        page: Int = 1,
+        subFilter: PresetSubFilter? = null,
+        taxonomyNode: ScienceTaxonomyNode? = null,
     ): List<ScientificArticle> = coroutineScope {
         val semaphore = Semaphore(10)
         val unique = sources.filter { it != ScientificSource.ALL }.distinct()
@@ -376,7 +380,7 @@ class ScientificArticlesRepository(context: Context) {
                     val found = try {
                         val response = withTimeoutOrNull(sourceTimeoutMillis(source)) {
                             searchOne(
-                                source, query, searchType, limit, keys, curatedOnly, window, feedMode, pdfOnly, preset,
+                                source, query, searchType, limit, keys, curatedOnly, window, feedMode, pdfOnly, preset, page, subFilter, taxonomyNode,
                             )
                         }
                         if (response == null) {
@@ -419,24 +423,27 @@ class ScientificArticlesRepository(context: Context) {
         feedMode: FeedMode = FeedMode.BEST_MATCH,
         pdfOnly: Boolean = false,
         preset: SubjectPreset = SubjectPreset.GENERAL,
+        page: Int = 1,
+        subFilter: PresetSubFilter? = null,
+        taxonomyNode: ScienceTaxonomyNode? = null,
     ): List<ScientificArticle> = when (source) {
-        ScientificSource.ARXIV -> searchArxiv(query, searchType, limit)
-        ScientificSource.EUROPE_PMC -> searchEuropePmc(query, searchType, limit, window, feedMode)
-        ScientificSource.DOAJ -> searchDoaj(query, searchType, limit)
-        ScientificSource.PUBMED -> searchPubMed(query, searchType, limit)
+        ScientificSource.ARXIV -> searchArxiv(query, searchType, limit, page, taxonomyNode?.arxivCategories?.takeIf { it.isNotEmpty() } ?: subFilter?.arxivCategories.orEmpty())
+        ScientificSource.EUROPE_PMC -> searchEuropePmc(query, searchType, limit, window, feedMode, page, taxonomyNode?.epmcPhrases.orEmpty())
+        ScientificSource.DOAJ -> searchDoaj(query, searchType, limit, page, taxonomyNode?.doajTerms.orEmpty())
+        ScientificSource.PUBMED -> searchPubMed(query, searchType, limit, page)
         ScientificSource.OPENALEX ->
-            searchOpenAlex(query, searchType, limit, keys.openAlexApiKey, curatedOnly, window, pdfOnly)
-        ScientificSource.CROSSREF -> searchCrossref(query, searchType, limit, window, feedMode)
-        ScientificSource.OPENAIRE -> searchOpenAire(query, searchType, limit)
+            searchOpenAlex(query, searchType, limit, keys.openAlexApiKey, curatedOnly, window, pdfOnly, page, taxonomyNode?.openAlexFilter)
+        ScientificSource.CROSSREF -> searchCrossref(query, searchType, limit, window, feedMode, page)
+        ScientificSource.OPENAIRE -> searchOpenAire(query, searchType, limit, page)
         ScientificSource.OPENEDITION -> searchOpenEdition(query, searchType, limit)
         ScientificSource.EUROPEANA ->
             searchEuropeana(query, searchType, limit, keys.europeanaApiKey)
         ScientificSource.SEMANTIC_SCHOLAR ->
-            searchSemanticScholar(query, searchType, limit, keys.semanticScholarApiKey)
+            searchSemanticScholar(query, searchType, limit, keys.semanticScholarApiKey, page)
         ScientificSource.CORE -> searchCore(query, searchType, limit, keys.coreApiKey)
         ScientificSource.ERIC -> searchEric(query, searchType, limit)
         ScientificSource.DPLA -> searchDpla(query, searchType, limit, keys.dplaApiKey)
-        ScientificSource.ZENODO -> searchZenodo(query, searchType, limit)
+        ScientificSource.ZENODO -> searchZenodo(query, searchType, limit, page)
         ScientificSource.PUBCHEM -> searchPubChem(query, searchType, limit)
         ScientificSource.NASA_ADS ->
             searchNasaAds(query, searchType, limit, keys.nasaAdsToken)
@@ -470,12 +477,12 @@ class ScientificArticlesRepository(context: Context) {
         ScientificSource.SCOPUS ->
             searchScopus(query, searchType, limit, keys.scopusApiKey)
         ScientificSource.LENS -> searchLens(query, limit, keys.lensApiToken)
-        ScientificSource.HAL -> DidaktProviders.parseHal(httpGetJson(DidaktProviders.buildHalUrl(query, searchType, limit, window, pdfOnly, feedMode, preset), "HAL"))
-        ScientificSource.OSTI -> DidaktProviders.parseOsti(httpGetJson(DidaktProviders.buildOstiUrl(query, limit, window), "OSTI.gov"))
-        ScientificSource.USGS -> DidaktProviders.parseUsgs(httpGetJson(DidaktProviders.buildUsgsUrl(query, limit, window), "USGS"))
-        ScientificSource.PSYARXIV -> DidaktProviders.parsePsyArxiv(httpGetJson(DidaktProviders.buildPsyArxivUrl(query, limit, window, feedMode), "PsyArXiv"))
-        ScientificSource.ELIFE -> DidaktProviders.parseElife(httpGetJson(DidaktProviders.buildElifeUrl(query, limit, window, feedMode), "eLife"))
-        ScientificSource.WORLD_BANK -> DidaktProviders.parseWorldBank(httpGetJson(DidaktProviders.buildWorldBankUrl(query, limit, window), "World Bank"))
+        ScientificSource.HAL -> DidaktProviders.parseHal(httpGetJson(DidaktProviders.buildHalUrl(query, searchType, limit, window, pdfOnly, feedMode, preset, page = page, halDomainsOverride = taxonomyNode?.halDomains?.takeIf { it.isNotEmpty() } ?: subFilter?.halDomains.orEmpty()), "HAL"))
+        ScientificSource.OSTI -> DidaktProviders.parseOsti(httpGetJson(DidaktProviders.buildOstiUrl(query, limit, window, page = page), "OSTI.gov"))
+        ScientificSource.USGS -> DidaktProviders.parseUsgs(httpGetJson(DidaktProviders.buildUsgsUrl(query, limit, window, page = page), "USGS"))
+        ScientificSource.PSYARXIV -> DidaktProviders.parsePsyArxiv(httpGetJson(DidaktProviders.buildPsyArxivUrl(query, limit, window, feedMode, page = page, subjectIds = taxonomyNode?.psyarxivSubjects.orEmpty()), "PsyArXiv"))
+        ScientificSource.ELIFE -> DidaktProviders.parseElife(httpGetJson(DidaktProviders.buildElifeUrl(query, limit, window, feedMode, page = page, subjects = taxonomyNode?.elifeSubjects.orEmpty()), "eLife"))
+        ScientificSource.WORLD_BANK -> DidaktProviders.parseWorldBank(httpGetJson(DidaktProviders.buildWorldBankUrl(query, limit, window, page = page), "World Bank"))
         ScientificSource.WEB_SEARCH -> emptyList()
         ScientificSource.ALL -> emptyList()
     }
@@ -638,6 +645,7 @@ class ScientificArticlesRepository(context: Context) {
         limit: Int,
         window: PublicationWindow = PublicationWindow.AnyTime,
         feedMode: FeedMode = FeedMode.BEST_MATCH,
+        page: Int = 1,
     ): List<ScientificArticle> {
         val paramName = when (searchType) {
             ScientificSearchType.TITLE -> "query.title"
@@ -648,7 +656,7 @@ class ScientificArticlesRepository(context: Context) {
         val crFilters = buildList { window.fromIsoDate()?.let { add("from-pub-date:$it") }; window.toIsoDate()?.let { add("until-pub-date:$it") } }
         val crFilterQ = if (crFilters.isNotEmpty()) "&filter=${encode(crFilters.joinToString(","))}" else ""
         val crSort = if (feedMode == FeedMode.RECENT) "published" else "relevance"
-        val url = "https://api.crossref.org/works?$paramName=${encode(query)}$crFilterQ&rows=$limit&sort=$crSort&order=desc&mailto=${encode(MAILTO)}"
+        val url = "https://api.crossref.org/works?$paramName=${encode(query)}$crFilterQ&rows=$limit&offset=${(page.coerceAtLeast(1) - 1) * limit}&sort=$crSort&order=desc&mailto=${encode(MAILTO)}"
         val headers = mapOf("User-Agent" to "CITIGEN/1.0 (mailto:$MAILTO)")
         val root = runCatching { json.parseToJsonElement(httpGet(url, "Crossref", headers)).jsonObject }.getOrNull() ?: return emptyList()
         val items = root["message"]?.jsonObject?.get("items")?.jsonArray.orEmpty()
@@ -681,13 +689,14 @@ class ScientificArticlesRepository(context: Context) {
         query: String,
         searchType: ScientificSearchType,
         limit: Int,
+        page: Int = 1,
     ): List<ScientificArticle> {
         val paramName = when (searchType) {
             ScientificSearchType.TITLE -> "title"
             ScientificSearchType.AUTHOR -> "author"
             else -> "keywords"
         }
-        val url = "https://api.openaire.eu/search/publications?format=json&$paramName=${encode(query)}&size=$limit"
+        val url = "https://api.openaire.eu/search/publications?format=json&$paramName=${encode(query)}&size=$limit&page=${page.coerceAtLeast(1)}"
         val headers = mapOf("Accept" to "application/json", "User-Agent" to "CITIGEN/1.0")
         val root = runCatching { json.parseToJsonElement(httpGet(url, "OpenAIRE", headers)).jsonObject }.getOrNull() ?: return emptyList()
         val results = root["response"]?.jsonObject?.get("results")?.jsonObject?.get("result")?.jsonArray.orEmpty()
@@ -733,10 +742,12 @@ class ScientificArticlesRepository(context: Context) {
         query: String,
         searchType: ScientificSearchType,
         limit: Int,
+        page: Int = 1, arxivCategories: List<String> = emptyList(),
     ): List<ScientificArticle> {
-        val arxivQuery = BooleanQueryParser.toArxiv(query, searchType)
+        val baseArxiv = BooleanQueryParser.toArxiv(query, searchType)
+        val arxivQuery = if (arxivCategories.isEmpty()) baseArxiv else "($baseArxiv) AND (${arxivCategories.joinToString(" OR ") { "cat:$it" }})"
         val url = "https://export.arxiv.org/api/query" +
-            "?search_query=${encode(arxivQuery)}&start=0&max_results=$limit"
+            "?search_query=${encode(arxivQuery)}&start=${(page.coerceAtLeast(1) - 1) * limit}&max_results=$limit"
         val headers = mapOf(
             "User-Agent" to PublicBookHttp.USER_AGENT,
             "Accept" to "application/atom+xml,application/xml;q=0.9,*/*;q=0.8",
@@ -777,7 +788,7 @@ class ScientificArticlesRepository(context: Context) {
         val oaUrl = "https://api.openalex.org/works" +
             "?search=${encode(query)}" +
             "&filter=${encode("primary_location.source.id:S4306400194")}" +
-            "&per-page=$limit&mailto=${encode(MAILTO)}"
+            "&per-page=$limit&page=${page.coerceAtLeast(1)}&mailto=${encode(MAILTO)}"
         return fetchOpenAlexWorks(
             url = oaUrl,
             headers = mapOf("User-Agent" to PublicBookHttp.USER_AGENT, "Accept" to "application/json"),
@@ -790,13 +801,15 @@ class ScientificArticlesRepository(context: Context) {
         limit: Int,
         window: PublicationWindow = PublicationWindow.AnyTime,
         feedMode: FeedMode = FeedMode.BEST_MATCH,
+        page: Int = 1, epmcPhrases: List<String> = emptyList(),
     ): List<ScientificArticle> {
         val epmcQuery = BooleanQueryParser.toEuropePmc(query, searchType)
         // Always use resultType=lite to avoid heavy full-XML/MeSH serialization timeouts
+        val epmcSub = if (epmcPhrases.isEmpty()) "" else " AND (${epmcPhrases.take(4).joinToString(" OR ") { "\"$it\"" }})"
         val url = "https://www.ebi.ac.uk/europepmc/webservices/rest/search" +
-            "?query=${encode("($epmcQuery) AND OPEN_ACCESS:Y" + (if (window.isActive) " AND FIRST_PDATE:[${window.fromIsoDate() ?: "*"} TO ${window.toIsoDate() ?: "*"}]" else ""))}" +
+            "?query=${encode("($epmcQuery)$epmcSub AND OPEN_ACCESS:Y" + (if (window.isActive) " AND FIRST_PDATE:[${window.fromIsoDate() ?: "*"} TO ${window.toIsoDate() ?: "*"}]" else ""))}" +
             (if (feedMode == FeedMode.RECENT) "&sort=P_PDATE_D%20desc" else "") +
-            "&resultType=lite&format=json&pageSize=$limit"
+            "&resultType=lite&format=json&pageSize=$limit&page=${page.coerceAtLeast(1)}"
         val root = json.parseToJsonElement(httpGetJson(url, "Europe PMC")).jsonObject
         val results = root["resultList"]?.jsonObject?.get("result")?.jsonArray ?: return emptyList()
         return results.mapNotNull { item ->
@@ -827,6 +840,7 @@ class ScientificArticlesRepository(context: Context) {
         query: String,
         searchType: ScientificSearchType,
         limit: Int,
+        page: Int = 1, doajTerms: List<String> = emptyList(),
     ): List<ScientificArticle> {
         val safe = query.replace("\"", "")
         val fieldQuery = when (searchType) {
@@ -835,8 +849,9 @@ class ScientificArticlesRepository(context: Context) {
             ScientificSearchType.SUBJECT -> "bibjson.subjects.subject:\"$safe\""
             ScientificSearchType.ALL -> safe
         }
-        val url = "https://doaj.org/api/search/articles/${encode(fieldQuery)}" +
-            "?page=1&pageSize=$limit"
+        val doajQ = if (doajTerms.isEmpty()) fieldQuery else "($fieldQuery) AND (${doajTerms.take(3).joinToString(" OR ") { "\"$it\"" }})"
+        val url = "https://doaj.org/api/search/articles/${encode(doajQ)}" +
+            "?page=${page.coerceAtLeast(1)}&pageSize=$limit"
         val root = json.parseToJsonElement(httpGet(url, "DOAJ")).jsonObject
         val results = root["results"]?.jsonArray ?: return emptyList()
         return results.mapNotNull { item ->
@@ -889,6 +904,7 @@ class ScientificArticlesRepository(context: Context) {
         query: String,
         searchType: ScientificSearchType,
         limit: Int,
+        page: Int = 1,
     ): List<ScientificArticle> {
         val safe = query.replace("\"", "")
         val fieldQuery = when (searchType) {
@@ -899,7 +915,7 @@ class ScientificArticlesRepository(context: Context) {
         }
         val encoded = encode("$fieldQuery AND free full text[filter]")
         val searchUrl = "https://eutils.ncbi.nlm.nih.gov/entrez/eutils/esearch.fcgi" +
-            "?db=pubmed&term=$encoded&retmax=$limit&retmode=json"
+            "?db=pubmed&term=$encoded&retmax=$limit&retstart=${(page.coerceAtLeast(1) - 1) * limit}&retmode=json"
         val searchRoot = json.parseToJsonElement(httpGet(searchUrl, "PubMed")).jsonObject
         val ids = searchRoot["esearchresult"]?.jsonObject?.get("idlist")?.jsonArray
             ?.mapNotNull { runCatching { it.jsonPrimitive.contentOrNull }.getOrNull() }
@@ -953,9 +969,11 @@ class ScientificArticlesRepository(context: Context) {
         curatedOnly: Boolean,
         window: PublicationWindow = PublicationWindow.AnyTime,
         pdfOnly: Boolean = false,
+        page: Int = 1, topicFilter: String? = null,
     ): List<ScientificArticle> {
         val filters = mutableListOf("is_oa:true")
         if (pdfOnly) filters += "has_fulltext:true"
+        topicFilter?.let { filters += it }
         window.fromIsoDate()?.let { filters += "from_publication_date:$it" }
         window.toIsoDate()?.let { filters += "to_publication_date:$it" }
         if (curatedOnly) {
@@ -1061,12 +1079,13 @@ class ScientificArticlesRepository(context: Context) {
         searchType: ScientificSearchType,
         limit: Int,
         apiKey: String?,
+        page: Int = 1,
     ): List<ScientificArticle> {
         val headers = apiKey?.trim()?.takeIf { it.isNotBlank() }
             ?.let { mapOf("x-api-key" to it) }.orEmpty()
         val url = "https://api.semanticscholar.org/graph/v1/paper/search" +
             "?query=${encode(query)}" +
-            "&limit=${limit.coerceIn(1, 100)}" +
+            "&limit=${limit.coerceIn(1, 100)}&offset=${(page.coerceAtLeast(1) - 1) * limit}" +
             "&fields=paperId,title,abstract,year,authors,citationCount,url,isOpenAccess,openAccessPdf,externalIds" +
             "&openAccessPdf="
         val root = json.parseToJsonElement(httpGet(url, "Semantic Scholar", headers)).jsonObject
@@ -1276,6 +1295,7 @@ class ScientificArticlesRepository(context: Context) {
         query: String,
         searchType: ScientificSearchType,
         limit: Int,
+        page: Int = 1,
     ): List<ScientificArticle> {
         val safe = query.replace("\"", "")
         val q = when (searchType) {
@@ -1285,7 +1305,7 @@ class ScientificArticlesRepository(context: Context) {
             ScientificSearchType.ALL -> safe
         }
         val url = "https://zenodo.org/api/records?q=${encode(q)}" +
-            "&size=${limit.coerceIn(1, 20)}&sort=bestmatch"
+            "&size=${limit.coerceIn(1, 20)}&page=${page.coerceAtLeast(1)}&sort=bestmatch"
         val root = json.parseToJsonElement(httpGet(url, "Zenodo")).jsonObject
         val hits = root["hits"]?.jsonObject?.get("hits")?.jsonArray ?: return emptyList()
         return hits.mapNotNull { item ->

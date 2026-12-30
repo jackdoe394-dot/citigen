@@ -17,6 +17,8 @@ import com.citigen.reader.data.scientific.FeedMode
 import com.citigen.reader.data.scientific.PublicationWindow
 import com.citigen.reader.data.scientific.ScientificSource
 import com.citigen.reader.data.scientific.ScientificSubjectRouter
+import com.citigen.reader.data.scientific.PresetSubFilter
+import com.citigen.reader.data.scientific.ScienceTaxonomyNode
 import com.citigen.reader.data.scientific.SubjectPreset
 import com.citigen.reader.data.scientific.SnowballResult
 import com.citigen.reader.data.scientific.WebArticleExtractor
@@ -79,6 +81,11 @@ data class ScientificArticlesUiState(
     val expandPresetSources: Boolean = false,
     val feedMode: FeedMode = FeedMode.BEST_MATCH,
     val activeRouteNote: String? = null,
+    val subFilter: PresetSubFilter? = null,
+    val taxonomyNode: ScienceTaxonomyNode? = null,
+    val currentPage: Int = 1,
+    val isLoadingMore: Boolean = false,
+    val canLoadMore: Boolean = false,
 ) {
     /** True when the search covers the databases chosen in the research filters. */
     val searchingSelectedDatabases: Boolean
@@ -272,7 +279,17 @@ class ScientificArticlesViewModel(
     }
 
     fun setSubjectPreset(preset: SubjectPreset) {
-        _uiState.update { it.copy(subjectPreset = preset, source = ScientificSource.ALL, feedMode = FeedMode.BEST_MATCH, message = null) }
+        _uiState.update { it.copy(subjectPreset = preset, subFilter = null, taxonomyNode = null, source = ScientificSource.ALL, feedMode = FeedMode.BEST_MATCH, message = null) }
+        if (_uiState.value.query.isNotBlank()) search()
+    }
+
+    fun setSubFilter(sub: PresetSubFilter?) {
+        _uiState.update { it.copy(subFilter = sub, taxonomyNode = null, source = ScientificSource.ALL, feedMode = FeedMode.BEST_MATCH, message = null) }
+        if (_uiState.value.query.isNotBlank()) search()
+    }
+
+    fun setTaxonomyNode(node: ScienceTaxonomyNode?) {
+        _uiState.update { it.copy(taxonomyNode = node, subFilter = null, subjectPreset = node?.preset ?: it.subjectPreset, source = ScientificSource.ALL, feedMode = FeedMode.BEST_MATCH, message = null) }
         if (_uiState.value.query.isNotBlank()) search()
     }
 
@@ -329,6 +346,30 @@ class ScientificArticlesViewModel(
     fun savedListPosition(): SavedListPosition =
         SavedListPosition(savedListIndex, savedListOffset, savedListArticleId)
 
+    fun loadMore() {
+        val st = _uiState.value; val q = st.query.trim()
+        if (q.isEmpty() || st.isSearching || st.isLoadingMore || !st.canLoadMore) return
+        val nextPage = st.currentPage + 1; val gen = searchGeneration
+        val feed = if (st.feedMode == FeedMode.HOT || st.feedMode == FeedMode.POPULAR) FeedMode.BEST_MATCH else st.feedMode
+        val useSmart = st.source == ScientificSource.ALL && st.activeFilterCount == 0
+        val keys = ScientificSearchKeys(st.openAlexApiKey, st.europeanaApiKey, st.semanticScholarApiKey, st.coreApiKey, st.dplaApiKey, st.nasaAdsToken, st.smithsonianApiKey, st.troveApiKey, st.scopusApiKey, st.lensApiToken, st.webSearchApiKey, st.webSearchEndpoint, st.crawl4aiEndpoint, st.crawl4aiApiToken)
+        _uiState.update { it.copy(isLoadingMore = true) }
+        viewModelScope.launch {
+            val res = if (useSmart) {
+                repository.searchSmart(query = q, preset = st.subjectPreset, window = st.publicationWindow, feedMode = feed, pdfOnly = st.pdfOnly, expandAll = st.expandPresetSources, searchType = st.searchType, perSourceLimit = 8, keys = keys, curatedOnly = st.curatedOnly, page = nextPage, subFilter = st.subFilter, taxonomyNode = st.taxonomyNode)
+            } else {
+                val srcs = if (st.source != ScientificSource.ALL) listOf(st.source) else st.selectedSources.ifEmpty { repository.defaultSources() }
+                repository.searchSelected(query = q, sources = srcs, searchType = st.searchType, perSourceLimit = 6, keys = keys, curatedOnly = st.curatedOnly, window = st.publicationWindow, feedMode = feed, pdfOnly = st.pdfOnly, preset = st.subjectPreset, page = nextPage, subFilter = st.subFilter, taxonomyNode = st.taxonomyNode)
+            }
+            if (gen != searchGeneration) return@launch
+            res.fold(onSuccess = { more ->
+                val merged = ScientificArticleDeduper.dedupe(_uiState.value.results + more, query = q, window = st.publicationWindow, pdfOnly = st.pdfOnly, feedMode = feed)
+                val dl = withContext(Dispatchers.IO) { merged.map { it.id }.filter(repository::isDownloaded).toSet() }
+                _uiState.update { it.copy(results = merged, downloadedIds = dl, currentPage = nextPage, isLoadingMore = false, canLoadMore = merged.size > it.results.size) }
+            }, onFailure = { _uiState.update { it.copy(isLoadingMore = false) } })
+        }
+    }
+
     fun search() {
         val state = _uiState.value
         val query = state.query.trim()
@@ -355,13 +396,13 @@ class ScientificArticlesViewModel(
             state.activeFilterCount > 0 -> state.selectedSources.ifEmpty { repository.defaultSources() }
             else -> null
         }
-        val plan = ScientificSubjectRouter.resolvePlan(query, state.subjectPreset, state.publicationWindow, state.expandPresetSources, explicit)
+        val plan = ScientificSubjectRouter.resolvePlan(query, state.subjectPreset, state.publicationWindow, state.expandPresetSources, explicit, state.subFilter, state.taxonomyNode)
         val selected = plan.apiSources.ifEmpty { explicit ?: repository.defaultSources() }
         val routeNote = buildString {
             when {
                 plan.directIdentifier != null -> append("Direct ID · ${selected.size} APIs")
                 state.source != ScientificSource.ALL -> append(state.source.displayName)
-                useSmart -> append("${state.subjectPreset.shortLabel} · ${selected.size} APIs")
+                useSmart -> append("${state.taxonomyNode?.name ?: state.subFilter?.label ?: state.subjectPreset.shortLabel} · ${selected.size} APIs")
                 else -> append("Custom filters · ${selected.size} APIs")
             }
             if (state.publicationWindow.isActive) append(" · ${state.publicationWindow.label()}")
@@ -377,7 +418,7 @@ class ScientificArticlesViewModel(
                     message = null,
                     results = emptyList(),
                     totalSources = selected.size,
-                    completedSources = 0,
+                    completedSources = 0, currentPage = 1, isLoadingMore = false, canLoadMore = false,
                 )
             }
 
@@ -434,7 +475,7 @@ class ScientificArticlesViewModel(
                     perSourceLimit = 8,
                     keys = keys,
                     curatedOnly = state.curatedOnly,
-                    allDirectoryResources = ResearchDirectoryData.resources,
+                    allDirectoryResources = ResearchDirectoryData.resources, page = 1, subFilter = state.subFilter, taxonomyNode = state.taxonomyNode,
                     onWebPartial = { resource, list -> publishPartial("web:${resource.id}", list) },
                     onPartial = { source, list -> publishPartial("api:${source.name}", list) },
                 )
@@ -490,7 +531,7 @@ class ScientificArticlesViewModel(
                     }
                     _uiState.update {
                         it.copy(
-                            isSearching = false,
+                            isSearching = false, canLoadMore = true,
                             results = results,
                             downloadedIds = downloaded,
                             completedSources = it.totalSources,

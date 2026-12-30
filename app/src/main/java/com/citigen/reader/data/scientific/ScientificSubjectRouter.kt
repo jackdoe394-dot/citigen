@@ -58,7 +58,7 @@ object ScientificSubjectRouter {
         SourceProfile(ScientificSource.LENS, emptySet(), setOf(G, PHY, MED, CHEM, EARTH, ECON), DateFilterMode.POST_FILTER),
 
         // Physics, Math, CS & Energy
-        SourceProfile(ScientificSource.ARXIV, setOf(PHY), setOf(CHEM, ECON, G), DateFilterMode.NATIVE_API, supportsNativePdfOnly = true),
+        SourceProfile(ScientificSource.ARXIV, setOf(PHY), setOf(CHEM, ECON, G), DateFilterMode.NATIVE_API, supportsNativePdfOnly = true, minIntervalMs = 3_000L),
         SourceProfile(ScientificSource.NASA_ADS, setOf(PHY), setOf(EARTH), DateFilterMode.NATIVE_API),
         SourceProfile(ScientificSource.OSTI, setOf(PHY, CHEM, EARTH), setOf(G), DateFilterMode.NATIVE_API, supportsNativePdfOnly = true),
         SourceProfile(ScientificSource.GWOSC, setOf(PHY), emptySet(), DateFilterMode.POST_FILTER),
@@ -199,6 +199,8 @@ object ScientificSubjectRouter {
         window: PublicationWindow = PublicationWindow.AnyTime,
         expandAll: Boolean = false,
         explicitSources: Collection<ScientificSource>? = null,
+        subFilter: PresetSubFilter? = null,
+        taxonomyNode: ScienceTaxonomyNode? = null,
     ): SearchRoutePlan {
         val identifier = DirectIdentifierParser.parse(query)
         if (identifier != null) {
@@ -214,18 +216,25 @@ object ScientificSubjectRouter {
             )
         }
 
-        val candidates = if (!explicitSources.isNullOrEmpty()) {
-            explicitSources.filter { it != ScientificSource.ALL && it != ScientificSource.WEB_SEARCH }.distinct()
-        } else {
+        val effectivePreset = taxonomyNode?.preset ?: subFilter?.preset ?: preset
+        val candidates = when {
+            !explicitSources.isNullOrEmpty() ->
+                explicitSources.filter { it != ScientificSource.ALL && it != ScientificSource.WEB_SEARCH }.distinct()
+            taxonomyNode != null && taxonomyNode.citigenSources.isNotEmpty() ->
+                (taxonomyNode.citigenSources + setOf(ScientificSource.OPENALEX)).toList()
+            subFilter != null && subFilter.apiSources.isNotEmpty() ->
+                subFilter.apiSources.toList()
+            else -> {
             val primary = profiles.values
-                .filter { preset in it.primaryPresets }
+                .filter { effectivePreset in it.primaryPresets }
                 .map { it.source }
             val secondary = if (expandAll) {
-                profiles.values.filter { preset in it.secondaryPresets }.map { it.source }
+                profiles.values.filter { effectivePreset in it.secondaryPresets }.map { it.source }
             } else {
                 emptyList()
             }
             (primary + secondary).distinct()
+            }
         }
 
         val skippedTimeless = mutableListOf<ScientificSource>()

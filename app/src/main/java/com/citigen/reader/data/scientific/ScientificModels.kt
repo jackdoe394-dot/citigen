@@ -113,6 +113,7 @@ data class ScientificArticle(
     val journal: String? = null,
     val additionalSources: List<ScientificSource> = emptyList(),
     val collection: String? = null,
+    val citationCount: Int? = null,
 )
 
 /** A PDF in the app-private papers folder plus its matching library row, if any. */

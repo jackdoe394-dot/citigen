@@ -66,6 +66,8 @@ object DidaktProviders {
         feedMode: FeedMode = FeedMode.BEST_MATCH,
         preset: SubjectPreset = SubjectPreset.GENERAL,
         todayEpochMs: Long = System.currentTimeMillis(),
+        page: Int = 1,
+        halDomainsOverride: List<String> = emptyList(),
     ): String {
         val terms = safeTerms(query)
         val q = if (terms.isEmpty()) "*:*" else terms.joinToString(" AND ") { term ->
@@ -78,8 +80,8 @@ object DidaktProviders {
         }
         val fq = buildList {
             if (pdfOnly) add("submitType_s:file")
-            val domains = ScientificSubjectRouter.halDomainFilter(preset)
-            if (domains.isNotEmpty() && preset != SubjectPreset.GENERAL) {
+            val domains = halDomainsOverride.ifEmpty { ScientificSubjectRouter.halDomainFilter(preset) }
+            if (domains.isNotEmpty() && (halDomainsOverride.isNotEmpty() || preset != SubjectPreset.GENERAL)) {
                 val sep = "\" OR \""
                 add("""domain_s:("${domains.joinToString(sep)}")""")
             }
@@ -93,7 +95,7 @@ object DidaktProviders {
         return buildString {
             append(HAL_ENDPOINT).append("?q=").append(enc(q))
             if (fq.isNotEmpty()) append("&fq=").append(enc(fq))
-            append("&fl=").append(enc(HAL_FIELDS)).append("&rows=").append(limit.coerceIn(1, 25))
+            val n = limit.coerceIn(1, 25); append("&fl=").append(enc(HAL_FIELDS)).append("&rows=").append(n).append("&start=").append((page.coerceAtLeast(1) - 1) * n)
             append("&sort=").append(enc(sort)).append("&wt=json")
         }
     }
@@ -124,8 +126,9 @@ object DidaktProviders {
         limit: Int,
         window: PublicationWindow = PublicationWindow.AnyTime,
         todayEpochMs: Long = System.currentTimeMillis(),
+        page: Int = 1,
     ): String = buildString {
-        append(OSTI_ENDPOINT).append("?rows=").append(limit.coerceIn(1, 25))
+        append(OSTI_ENDPOINT).append("?rows=").append(limit.coerceIn(1, 25)).append("&page=").append(page.coerceAtLeast(1))
         val terms = safeTerms(query)
         if (terms.isNotEmpty()) append("&q=").append(enc(terms.joinToString(" AND ") { "\"$it\"" }))
         window.fromUsDate(todayEpochMs)?.let { append("&publication_date_start=").append(enc(it)) }
@@ -172,8 +175,8 @@ object DidaktProviders {
         return mb > maxMb
     }
 
-    fun buildUsgsUrl(query: String, limit: Int, window: PublicationWindow = PublicationWindow.AnyTime): String = buildString {
-        append(USGS_ENDPOINT).append("?typeName=Report&page_number=1&page_size=").append(limit.coerceIn(1, 25))
+    fun buildUsgsUrl(query: String, limit: Int, window: PublicationWindow = PublicationWindow.AnyTime, page: Int = 1): String = buildString {
+        append(USGS_ENDPOINT).append("?typeName=Report&page_number=").append(page.coerceAtLeast(1)).append("&page_size=").append(limit.coerceIn(1, 25))
         val terms = safeTerms(query)
         if (terms.isNotEmpty()) append("&q=").append(enc(terms.joinToString(" ")))
         if (window is PublicationWindow.LastDays) append("&pub_x_days=").append(window.days.coerceAtLeast(1) + 1)
@@ -221,12 +224,15 @@ object DidaktProviders {
         window: PublicationWindow = PublicationWindow.AnyTime,
         feedMode: FeedMode = FeedMode.BEST_MATCH,
         todayEpochMs: Long = System.currentTimeMillis(),
+        page: Int = 1,
+        subjectIds: List<String> = emptyList(),
     ): String = buildString {
-        append(PSYARXIV_ENDPOINT).append("?language=en&page=1&per_page=").append(limit.coerceIn(1, 25))
+        append(PSYARXIV_ENDPOINT).append("?language=en&page=").append(page.coerceAtLeast(1)).append("&per_page=").append(limit.coerceIn(1, 25))
         append("&sort=").append(if (feedMode == FeedMode.RECENT) "newest" else "relevance")
         window.fromIsoDate(todayEpochMs)?.let { append("&from=").append(enc(it)) }
         window.toIsoDate(todayEpochMs)?.let { append("&to=").append(enc(it)) }
         val terms = safeTerms(query)
+        if (subjectIds.isNotEmpty()) append("&subjects=").append(enc(subjectIds.joinToString(",")))
         if (terms.isNotEmpty()) append("&q=").append(enc(terms.joinToString(" ") { "\"$it\"" }))
     }
 
@@ -258,12 +264,15 @@ object DidaktProviders {
         window: PublicationWindow = PublicationWindow.AnyTime,
         feedMode: FeedMode = FeedMode.BEST_MATCH,
         todayEpochMs: Long = System.currentTimeMillis(),
+        page: Int = 1,
+        subjects: List<String> = emptyList(),
     ): String = buildString {
         append(ELIFE_ENDPOINT).append("?for=").append(enc(safeTerms(query).joinToString(" ")))
-        append("&type[]=research-article&use-date=published&per-page=").append(limit.coerceIn(1, 25)).append("&page=1")
+        append("&type[]=research-article&use-date=published&per-page=").append(limit.coerceIn(1, 25)).append("&page=").append(page.coerceAtLeast(1))
         append("&sort=").append(if (feedMode == FeedMode.RECENT) "date" else "relevance").append("&order=desc")
         window.fromIsoDate(todayEpochMs)?.let { append("&start-date=").append(enc(it)) }
         window.toIsoDate(todayEpochMs)?.let { append("&end-date=").append(enc(it)) }
+        subjects.forEach { append("&subject[]=").append(enc(it)) }
     }
 
     fun parseElife(body: String): List<ScientificArticle> {
@@ -294,9 +303,11 @@ object DidaktProviders {
         limit: Int,
         window: PublicationWindow = PublicationWindow.AnyTime,
         todayEpochMs: Long = System.currentTimeMillis(),
+        page: Int = 1,
     ): String = buildString {
+        val n = limit.coerceIn(1, 25)
         append(WORLD_BANK_ENDPOINT).append("?format=json&fl=").append(enc(WB_FIELDS))
-        append("&rows=").append(limit.coerceIn(1, 25)).append("&os=0")
+        append("&rows=").append(n).append("&os=").append((page.coerceAtLeast(1) - 1) * n)
         append("&docty=").append(enc("Policy Research Working Paper"))
         val terms = safeTerms(query)
         if (terms.isNotEmpty()) append("&qterm=").append(enc(terms.joinToString(" ")))

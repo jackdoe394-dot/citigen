@@ -86,6 +86,11 @@ object ScientificArticleDeduper {
         }
 
         val comparator = when (feedMode) {
+            FeedMode.MOST_CITED -> compareByDescending<ScientificArticle> {
+                it.citationCount ?: -1
+            }.thenByDescending {
+                (relevanceScores[it.id] ?: 0.0) + score(it).toDouble()
+            }.thenBy { it.title.lowercase(Locale.ROOT) }
             FeedMode.RECENT -> compareByDescending<ScientificArticle> {
                 PublicationWindow.extractYear(it.year) ?: Int.MIN_VALUE
             }.thenByDescending {
@@ -139,6 +144,7 @@ object ScientificArticleDeduper {
             },
             journal = primary.journal ?: group.firstNotNullOfOrNull { it.journal },
             additionalSources = mergedSources,
+            citationCount = group.mapNotNull { it.citationCount }.maxOrNull(),
         )
     }
 

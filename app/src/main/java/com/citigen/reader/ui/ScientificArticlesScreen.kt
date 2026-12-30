@@ -4,7 +4,10 @@ package com.citigen.reader.ui
 
 import com.citigen.reader.data.scientific.FeedMode
 import com.citigen.reader.data.scientific.PublicationWindow
+import com.citigen.reader.data.scientific.ScienceSubFilters
+import com.citigen.reader.data.scientific.ScienceTaxonomy
 import com.citigen.reader.data.scientific.SubjectPreset
+import com.citigen.reader.ui.scientific.ScienceTaxonomyBottomSheet
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.heightIn
@@ -184,6 +187,9 @@ fun ScientificArticlesScreen(
     val appTheme = LocalAppTheme.current
     var sortMode by remember { mutableStateOf(ScienceSortMode.RELEVANCE) }
     var showApiMenu by remember { mutableStateOf(false) }
+    var showTaxonomySheet by remember { mutableStateOf(false) }
+    val taxCtx = androidx.compose.ui.platform.LocalContext.current
+    val taxonomyCatalog = remember(taxCtx) { ScienceTaxonomy.load(taxCtx) }
     var headerH by remember { mutableStateOf(0) }
     var headerCol by remember { mutableStateOf(0f) }
     LaunchedEffect(state.results.isEmpty(), state.isSearching) { if (state.results.isEmpty() || state.isSearching) headerCol = 0f }
@@ -224,7 +230,7 @@ fun ScientificArticlesScreen(
     ) { padding ->
         Column(modifier = Modifier.padding(padding).padding(horizontal = 10.dp, vertical = 6.dp).fillMaxSize(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Box(modifier = Modifier.fillMaxWidth()) {
-                SearchCard(state = state, viewModel = viewModel, sortMode = sortMode, onSortSelected = { sortMode = it }, onOpenResearchDirectory = onOpenResearchDirectory)
+                SearchCard(state = state, viewModel = viewModel, sortMode = sortMode, onSortSelected = { sortMode = it }, onOpenResearchDirectory = onOpenResearchDirectory, onOpenTaxonomy = { showTaxonomySheet = true })
             }
             if (state.isSearching && state.totalSources > 1) {
                 Text("Answered ${state.completedSources} of ${state.totalSources} databases…", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -274,6 +280,8 @@ fun ScientificArticlesScreen(
         )
     }
 
+    if (showTaxonomySheet) { ScienceTaxonomyBottomSheet(catalog = taxonomyCatalog, selectedNode = state.taxonomyNode, onSelect = viewModel::setTaxonomyNode, onDismiss = { showTaxonomySheet = false }) }
+
     citingArticle?.let { article ->
         CitationBottomSheet(
             article = article,
@@ -289,6 +297,7 @@ private fun SearchCard(
     sortMode: ScienceSortMode,
     onSortSelected: (ScienceSortMode) -> Unit,
     onOpenResearchDirectory: () -> Unit,
+    onOpenTaxonomy: () -> Unit,
 ) {
     val accent = LocalAppTheme.current.accent
     val activeDbs = state.selectedSources.size + if (state.webBridgeActive) state.webResourceCount else 0
@@ -312,11 +321,21 @@ private fun SearchCard(
         }
         Row(modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
             ScienceMenuPill("Field: ${state.subjectPreset.shortLabel}", SubjectPreset.entries.toList(), { it.displayName }, viewModel::setSubjectPreset)
+            SciencePill(state.taxonomyNode?.name?.take(18) ?: "Subjects", selected = state.taxonomyNode != null, onClick = onOpenTaxonomy)
             ScienceMenuPill(state.publicationWindow.label(), PublicationWindow.PRESETS, { it.label() }, viewModel::setPublicationWindow)
             SciencePill("PDF only", selected = state.pdfOnly, onClick = { viewModel.setPdfOnly(!state.pdfOnly) })
             SciencePill("All in field", selected = state.expandPresetSources, onClick = { viewModel.setExpandPresetSources(!state.expandPresetSources) })
             SciencePill("Hot", selected = state.feedMode == FeedMode.HOT, onClick = { viewModel.loadTrending(FeedMode.HOT) })
             SciencePill("Popular", selected = state.feedMode == FeedMode.POPULAR, onClick = { viewModel.loadTrending(FeedMode.POPULAR) })
+        }
+        val subFilters = remember(state.subjectPreset) { ScienceSubFilters.forPreset(state.subjectPreset) }
+        if (subFilters.isNotEmpty()) {
+            Row(modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                SciencePill("All ${state.subjectPreset.shortLabel}", selected = state.subFilter == null && state.taxonomyNode == null, onClick = { viewModel.setSubFilter(null) })
+                subFilters.forEach { sf ->
+                    SciencePill(sf.label, selected = state.subFilter?.id == sf.id, onClick = { viewModel.setSubFilter(if (state.subFilter?.id == sf.id) null else sf) })
+                }
+            }
         }
         Row(modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
             ScienceMenuPill(state.searchType.displayName, ScientificSearchType.entries.toList(), { it.displayName }, viewModel::setSearchType)
@@ -382,6 +401,14 @@ private fun ResultsPane(
             LazyColumn(modifier = modifier, state = listState, verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 items(items = visibleResults.distinctBy { it.id }, key = { it.id }) { article ->
                     ArticleItem(article = article, viewModel = viewModel, state = state, openWeb = openWeb, onCite = onCite, onSnowball = onSnowball)
+                }
+                if (!state.isSearching && state.canLoadMore && state.results.isNotEmpty()) {
+                    item(key = "load_more_footer") {
+                        Box(Modifier.fillMaxWidth().padding(vertical = 8.dp), contentAlignment = Alignment.Center) {
+                            if (state.isLoadingMore) androidx.compose.material3.CircularProgressIndicator(Modifier.size(24.dp), strokeWidth = 2.dp)
+                            else androidx.compose.material3.OutlinedButton(onClick = viewModel::loadMore) { Text("Load more (page ${state.currentPage + 1})") }
+                        }
+                    }
                 }
             }
         }
