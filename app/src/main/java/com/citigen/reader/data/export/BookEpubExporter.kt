@@ -1,4 +1,6 @@
 package com.citigen.reader.data.export
+import com.citigen.reader.ocr.quality.*
+import com.citigen.reader.reader.OcrWord
 
 import com.citigen.reader.data.model.Book
 import com.citigen.reader.reader.DjvuTextWords
@@ -45,9 +47,10 @@ class BookEpubExporter(private val parsers: DocumentParserRegistry) {
         val wantsImages = includePageImages &&
             (document is ReaderDocument.Pdf || document is ReaderDocument.Djvu)
         val images = mutableListOf<EpubImageAsset>()
+        val pm = HashMap<String, Pair<Int, NormBox>>()
         val chapters = when (document) {
             is ReaderDocument.Textual -> textualChapters(document)
-            else -> pagedChapters(document, wantsImages, images, onProgress)
+            else -> pagedChapters(document, wantsImages, images, pm, onProgress)
         }
         require(chapters.any { chapter ->
             chapter.blocks.any { it !is EpubBlock.PageBreak && it !is EpubBlock.PageImage }
@@ -68,7 +71,7 @@ class BookEpubExporter(private val parsers: DocumentParserRegistry) {
             images = images,
             imageProvider = { asset ->
                 // index is zero-based; asset.pageNumber is one-based.
-                PageThumbnails.exportPageJpeg(book, asset.pageNumber - 1)
+                pm[asset.href]?.let { (pg, bx) -> OcrQualityPipeline.cropPatchBlocking(document, pg, bx) } ?: PageThumbnails.exportPageJpeg(book, asset.pageNumber - 1)
             },
         )
         target
@@ -87,64 +90,17 @@ class BookEpubExporter(private val parsers: DocumentParserRegistry) {
         }
 
     /** Page-based books are grouped so the EPUB does not contain one file per page. */
-    private suspend fun pagedChapters(
-        document: ReaderDocument,
-        includePageImages: Boolean,
-        images: MutableList<EpubImageAsset>,
-        onProgress: suspend (Int, Int) -> Unit,
-    ): List<EpubChapter> {
-        val total = document.pageCount
-        val chapters = mutableListOf<EpubChapter>()
-        var blocks = mutableListOf<EpubBlock>()
-        var chapterStart = 1
-
-        for (page in 0 until total) {
-            onProgress(page + 1, total)
-            blocks += EpubBlock.PageBreak(page + 1)
-            if (includePageImages) {
-                val href = "page-${page + 1}.jpg"
-                images += EpubImageAsset(href = href, pageNumber = page + 1)
-                blocks += EpubBlock.PageImage(href = href, pageNumber = page + 1)
-            }
-            blocks += pageBlocks(document, page)
-            val end = page + 1
-            if (end % PAGES_PER_CHAPTER == 0 || end == total) {
-                if (blocks.any { it !is EpubBlock.PageBreak }) {
-                    chapters += EpubChapter(
-                        title = if (total > PAGES_PER_CHAPTER) "Pages $chapterStart–$end" else null,
-                        blocks = blocks,
-                    )
-                }
-                blocks = mutableListOf()
-                chapterStart = end + 1
-            }
-        }
-        return chapters
-    }
-
-    private suspend fun pageBlocks(document: ReaderDocument, page: Int): List<EpubBlock> {
-        // Native PDF text with word boxes makes far better paragraphs than
-        // the plain text layer, which only has line breaks.
-        if (document is ReaderDocument.Pdf) {
-            val nativeWords = withContext(Dispatchers.IO) {
-                runCatching { PdfKiteRuntime.textWords(document.filePath, page) }
-                    .getOrDefault(emptyList())
-            }
-            if (nativeWords.isNotEmpty()) return paragraphsFromWords(nativeWords)
-        }
-
-        val direct = TextExtractor.extractDirect(document, 0, page)
-        if (direct.isNotBlank()) return paragraphsFromPlainText(direct)
-
-        val words = when (document) {
-            is ReaderDocument.Djvu ->
-                DjvuTextWords.words(document.filePath, page)
-                    .ifEmpty { TextExtractor.ensureOcrWords(document, page) }
-            else -> TextExtractor.ensureOcrWords(document, page)
-        }
-        if (words.isNotEmpty()) return paragraphsFromWords(words)
-        return paragraphsFromPlainText(TextExtractor.cachedOcrText(document, page))
-    }
+    private suspend fun pagedChapters(d: ReaderDocument, img: Boolean, imgs: MutableList<EpubImageAsset>, pm: MutableMap<String, Pair<Int, NormBox>>, onP: suspend (Int, Int) -> Unit): List<EpubChapter> {
+        val n = d.pageCount; val fb = HashMap<Int, List<EpubBlock>>(); val ocr = LinkedHashMap<Int, List<OcrWord>>()
+        for (p in 0 until n) { onP(p + 1, n); pageWords(d, p, fb)?.let { ocr[p] = it } }
+        if (ocr.isNotEmpty()) { val a = OcrQualityPipeline.auditForExport(d, ocr); val ph = if (d is ReaderDocument.Pdf || d is ReaderDocument.Djvu || d is ReaderDocument.Comic) { a.patches.forEach { (h, pb) -> pm[h] = pb; imgs += EpubImageAsset(h, pb.first + 1) }; a.patches.keys } else emptySet(); ocr.keys.forEach { fb[it] = paragraphsFromDecisions(a.byPage[it].orEmpty(), ph) } }
+        val chs = mutableListOf<EpubChapter>(); var bs = mutableListOf<EpubBlock>(); var cs = 1
+        for (p in 0 until n) { bs += EpubBlock.PageBreak(p + 1); if (img) { val h = "page-${p + 1}.jpg"; imgs += EpubImageAsset(h, p + 1); bs += EpubBlock.PageImage(h, p + 1) }; bs += fb[p].orEmpty(); val e = p + 1; if (e % PAGES_PER_CHAPTER == 0 || e == n) { if (bs.any { it !is EpubBlock.PageBreak }) chs += EpubChapter(if (n > PAGES_PER_CHAPTER) "Pages $cs-$e" else null, bs); bs = mutableListOf(); cs = e + 1 } }; return chs }
+    private suspend fun pageWords(d: ReaderDocument, p: Int, fb: MutableMap<Int, List<EpubBlock>>): List<OcrWord>? {
+        if (d is ReaderDocument.Pdf) { val nw = withContext(Dispatchers.IO) { runCatching { PdfKiteRuntime.textWords(d.filePath, p) }.getOrDefault(emptyList()) }; if (nw.isNotEmpty()) { fb[p] = paragraphsFromWords(nw); return null } }
+        val dir = TextExtractor.extractDirect(d, 0, p); if (dir.isNotBlank()) { fb[p] = paragraphsFromPlainText(dir); return null }
+        val ws = if (d is ReaderDocument.Djvu) DjvuTextWords.words(d.filePath, p).ifEmpty { TextExtractor.ensureOcrWords(d, p) } else TextExtractor.ensureOcrWords(d, p)
+        return if (ws.isNotEmpty()) ws else { fb[p] = paragraphsFromPlainText(TextExtractor.cachedOcrText(d, p)); null } }
 
     private companion object {
         const val PAGES_PER_CHAPTER = 10

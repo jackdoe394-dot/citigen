@@ -115,7 +115,10 @@ object OcrLayerService {
                         }
                     }
                 }
-                pathOf(document)?.let { ScannedBookStore.markReady(it, pagesDone, total) }
+                pathOf(document)?.let {
+                    withContext(Dispatchers.IO) { runCatching { com.citigen.reader.ocr.quality.OcrQualityPipeline.refineBookCache(document, it) } }
+                    ScannedBookStore.markReady(it, pagesDone, total)
+                }
                 _progress.value = OcrLayerProgress(
                     ready = true,
                     bookId = bookId,
@@ -175,6 +178,7 @@ object OcrLayerService {
                 onProgress(pagesDone, total)
                 yield()
             }
+            withContext(Dispatchers.IO) { runCatching { com.citigen.reader.ocr.quality.OcrQualityPipeline.refineBookCache(document, path) } }
             ScannedBookStore.markReady(path, pagesDone, total)
             _progress.value = OcrLayerProgress(
                 ready = true,

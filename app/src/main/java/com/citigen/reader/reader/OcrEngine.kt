@@ -16,6 +16,7 @@ data class OcrWord(
     val top: Float,
     val right: Float,
     val bottom: Float,
+    val confidence: Float = -1f,
 )
 
 /** OCR result for one page: plain text plus word boxes for highlighting/selection. */
@@ -77,6 +78,7 @@ object OcrEngine {
                     top = (box.top / h).coerceIn(0f, 1f),
                     right = (box.right / w).coerceIn(0f, 1f),
                     bottom = (box.bottom / h).coerceIn(0f, 1f),
+                    confidence = wordConf(word),
                 )
             }
             lastError = null
@@ -91,6 +93,8 @@ object OcrEngine {
             OcrPageResult("", emptyList())
         }
     }
+
+    private fun wordConf(w: Any): Float = runCatching { val v = (w.javaClass.methods.firstOrNull { it.name == "getConfidence" && it.parameterTypes.isEmpty() }?.invoke(w) as? Number)?.toFloat() ?: return -1f; (if (v > 1f) v / 100f else v).coerceIn(0f, 1f) }.getOrDefault(-1f)
 
     suspend fun recognize(bitmap: Bitmap): String = withContext(Dispatchers.IO) {
         recognizeWordsBlocking(bitmap).text

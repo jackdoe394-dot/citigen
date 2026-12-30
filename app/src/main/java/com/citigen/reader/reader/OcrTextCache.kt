@@ -54,6 +54,7 @@ object OcrTextCache {
                     top = word.optDouble("top", 0.0).toFloat().coerceIn(0f, 1f),
                     right = word.optDouble("right", 0.0).toFloat().coerceIn(0f, 1f),
                     bottom = word.optDouble("bottom", 0.0).toFloat().coerceIn(0f, 1f),
+                    confidence = word.optDouble("conf", -1.0).toFloat(),
                 )
             }
         }.getOrDefault(emptyList())
@@ -75,6 +76,7 @@ object OcrTextCache {
                         put("top", word.top.toDouble())
                         put("right", word.right.toDouble())
                         put("bottom", word.bottom.toDouble())
+                        if (word.confidence >= 0f) put("conf", word.confidence.toDouble())
                     })
                 }
                 put("words", array)

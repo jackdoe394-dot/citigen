@@ -1,6 +1,7 @@
 package com.citigen.reader.data.export
 
 import com.citigen.reader.reader.OcrWord
+import com.citigen.reader.ocr.quality.*
 import java.io.BufferedOutputStream
 import java.io.File
 import java.io.FileOutputStream
@@ -24,6 +25,7 @@ sealed interface EpubBlock {
 
     /** The source-language text shown under a translation in bilingual mode. */
     data class Original(val text: String) : EpubBlock
+    data class RichParagraph(val html: String) : EpubBlock
 }
 
 data class EpubChapter(val title: String?, val blocks: List<EpubBlock>)
@@ -165,6 +167,19 @@ fun paragraphsFromWords(words: List<OcrWord>): List<EpubBlock> {
     }
     flush()
     return result
+}
+
+fun paragraphsFromDecisions(ds: List<TokenDecision>, ph: Set<String> = emptySet()): List<EpubBlock> {
+  val cl = ds.filter { it.outputText.isNotBlank() && it.token.box.width > 0f && it.token.box.height > 0f }; if (cl.isEmpty()) return emptyList()
+  val hs = cl.map { it.token.box.height }.sorted(); val lh = hs[hs.size / 2]; if (lh <= 0f) return emptyList()
+  val ls = mutableListOf<MutableList<TokenDecision>>()
+  for (d in cl.sortedWith(compareBy({ it.token.box.top }, { it.token.box.left }))) { val l = ls.lastOrNull(); val ov = if (l != null) minOf(d.token.box.bottom, l.minOf { it.token.box.bottom }) - maxOf(d.token.box.top, l.minOf { it.token.box.top }) else -1f; if (l != null && ov >= 0.5f * d.token.box.height) l.add(d) else ls.add(mutableListOf(d)) }
+  val ord = ls.map { it.sortedBy { d -> d.token.box.left } }.sortedBy { it.minOf { d -> d.token.box.top } }; val pL = ord.minOf { it.minOf { d -> d.token.box.left } }
+  val out = mutableListOf<EpubBlock>(); var cur = mutableListOf<List<TokenDecision>>(); var pTx = ""; var pB = 0f; var tl = 0f
+  fun rL(l: List<TokenDecision>, sh: Boolean): String { return l.mapIndexed { i, d -> val dd = if (sh && i == l.lastIndex) d.copy(outputText = d.outputText.trimEnd().dropLast(1)) else d; val hf = "patch-p${d.token.pageIndex + 1}-${d.token.id}.jpg"; HonestPatchRenderer.renderTokenHtml(dd, if (d.kind == DecisionKind.FLAG_HONEST_PATCH && hf in ph) "images/$hf" else null) }.joinToString(" ") }
+  fun flush() { if (cur.isEmpty()) return; val r = cur.any { l -> l.any { it.kind != DecisionKind.KEEP } }; val pl = StringBuilder(); val ht = StringBuilder(); var pH = false; for (i in cur.indices) { val l = cur[i]; val tx = l.joinToString(" ") { it.outputText.trim() }.trim(); val hy = i < cur.lastIndex && l.last().kind == DecisionKind.KEEP && tx.length > 1 && tx.endsWith("-"); if (i > 0 && !pH) { pl.append(' '); ht.append(' ') }; pl.append(if (hy) tx.dropLast(1) else tx); if (r) ht.append(rL(l, hy)); pH = hy }; val v = pl.toString().trim(); if (v.isNotEmpty()) out += if (!r && cur.size == 1 && tl > lh * 1.45f && v.length <= 90) EpubBlock.Heading(v) else if (r) EpubBlock.RichParagraph(ht.toString().trim()) else EpubBlock.Paragraph(v); cur = mutableListOf(); tl = 0f }
+  for (l in ord) { val tx = l.joinToString(" ") { it.outputText.trim() }.trim(); if (tx.isEmpty()) continue; val tp = l.minOf { it.token.box.top }; val bt = l.maxOf { it.token.box.bottom }; if (cur.isEmpty() || tp - pB > lh * 1.8f || (cur.isNotEmpty() && l.minOf { it.token.box.left } - pL > lh * 1.5f) || LIST_START.containsMatchIn(tx) || (SENTENCE_END.containsMatchIn(pTx) && tx.first().isUpperCase())) flush(); cur.add(l); tl = maxOf(tl, l.maxOf { it.token.box.height }); pTx = tx; pB = bt }
+  flush(); return out
 }
 
 private fun verticalOverlap(word: OcrWord, line: List<OcrWord>): Float {
@@ -350,6 +365,8 @@ object EpubWriter {
                     }
                     is EpubBlock.Original ->
                         append("<p class=\"original\">").append(xml(block.text)).append("</p>\n")
+                    is EpubBlock.RichParagraph ->
+                        append("<p>").append(block.html).append("</p>\n")
                 }
             }
             append("</body>\n</html>")
@@ -383,5 +400,6 @@ object EpubWriter {
             "p.original { color: #777; font-style: italic; font-size: 0.9em; border-left: 3px solid #bbb; padding-left: 0.7em; text-indent: 0; }\n" +
             "hr.pagebreak { border: 0; height: 0; margin: 0; visibility: hidden; }\n" +
             "figure.pageimage { margin: 0 0 0.9em; text-align: center; page-break-inside: avoid; }\n" +
-            "figure.pageimage img { max-width: 100%; height: auto; }\n"
+            "figure.pageimage img { max-width: 100%; height: auto; }\n" +
+            HonestPatchRenderer.HONEST_PATCH_CSS + "\n"
 }
