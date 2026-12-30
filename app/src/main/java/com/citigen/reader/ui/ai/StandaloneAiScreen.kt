@@ -104,44 +104,24 @@ fun StandaloneAiScreen(
     val listState = rememberLazyListState()
     val notesStore = remember(context) { GeneralAiNotesStore(context) }
     val savedNotes by notesStore.notes.collectAsState()
-    var query by remember { mutableStateOf("") }
-    var isSending by remember { mutableStateOf(false) }
+    LaunchedEffect(context) { StandaloneAiSessionStore.ensureLoaded(context) }
+    val session by StandaloneAiSessionStore.state.collectAsState()
+    val query = session.query
+    val isSending = session.isSending
+    val messages = session.messages
     var showSavedNotes by remember { mutableStateOf(false) }
     var noteDraft by remember { mutableStateOf<Triple<String, String, String>?>(null) }
-    val messages = remember { mutableStateListOf<GeneralAiChatMessage>() }
     val appTheme = LocalAppTheme.current
     val emerald = appTheme.accent
     val cardBg = appTheme.cardSurface.copy(alpha = 0.46f)
     val borderCol = appTheme.cardBorder
 
     fun submitQuestion(rawPrompt: String = query) {
-        val trimmed = rawPrompt.trim()
-        if (trimmed.isEmpty() || isSending) return
-        query = ""
+        if (rawPrompt.trim().isEmpty() || isSending) return
         keyboardController?.hide()
-        val historySnapshot = messages.map { it.isUser to it.text }
-        messages += GeneralAiChatMessage(isUser = true, text = trimmed)
-        isSending = true
-        scope.launch {
-            val outcome = if (onAskGeneralAiWithEngine != null) {
-                onAskGeneralAiWithEngine(trimmed, historySnapshot)
-            } else {
-                onAskGeneralAi(trimmed, historySnapshot).map { activeEngineLabel to it }
-            }
-            isSending = false
-            outcome.onSuccess { (usedEngine, reply) ->
-                messages += GeneralAiChatMessage(
-                    isUser = false,
-                    text = reply,
-                    engineLabel = usedEngine.ifBlank { activeEngineLabel },
-                )
-            }.onFailure { err ->
-                messages += GeneralAiChatMessage(
-                    isUser = false,
-                    text = "Error: ${err.message ?: "Unable to reach AI provider."}",
-                    engineLabel = activeEngineLabel,
-                )
-            }
+        StandaloneAiSessionStore.submit(rawPrompt, activeEngineLabel) { q, hist ->
+            if (onAskGeneralAiWithEngine != null) onAskGeneralAiWithEngine(q, hist)
+            else onAskGeneralAi(q, hist).map { activeEngineLabel to it }
         }
     }
 
@@ -207,7 +187,7 @@ fun StandaloneAiScreen(
                         val firstQ = messages.firstOrNull { it.isUser }?.text ?: "AI Conversation"
                         noteDraft = Triple(firstQ.take(60), formatConversation(messages), activeEngineLabel)
                     })
-                    DropdownMenuItem(text = { Text("Clear") }, enabled = messages.isNotEmpty(), onClick = { showOverflowMenu = false; messages.clear() })
+                    DropdownMenuItem(text = { Text("Clear") }, enabled = messages.isNotEmpty(), onClick = { showOverflowMenu = false; StandaloneAiSessionStore.clearMessages() })
                 }
             }
         }
@@ -274,7 +254,7 @@ fun StandaloneAiScreen(
             }
         }
 
-        AiComposerBar(query = query, onQueryChange = { query = it }, isSending = isSending, emerald = emerald, cardBg = cardBg, onSend = { submitQuestion() })
+        AiComposerBar(query = query, onQueryChange = StandaloneAiSessionStore::setQuery, isSending = isSending, emerald = emerald, cardBg = cardBg, onSend = { submitQuestion() })
     }
 
     noteDraft?.let { (initialTitle, initialBody, engineLabel) ->
