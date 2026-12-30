@@ -58,7 +58,7 @@ object ScientificSubjectRouter {
         SourceProfile(ScientificSource.LENS, emptySet(), setOf(G, PHY, MED, CHEM, EARTH, ECON), DateFilterMode.POST_FILTER),
 
         // Physics, Math, CS & Energy
-        SourceProfile(ScientificSource.ARXIV, setOf(PHY), setOf(CHEM, ECON, G), DateFilterMode.NATIVE_API, supportsNativePdfOnly = true, minIntervalMs = 3_000L),
+        SourceProfile(ScientificSource.ARXIV, setOf(PHY), setOf(CHEM, ECON, G), DateFilterMode.NATIVE_API, supportsNativePdfOnly = true),
         SourceProfile(ScientificSource.NASA_ADS, setOf(PHY), setOf(EARTH), DateFilterMode.NATIVE_API),
         SourceProfile(ScientificSource.OSTI, setOf(PHY, CHEM, EARTH), setOf(G), DateFilterMode.NATIVE_API, supportsNativePdfOnly = true),
         SourceProfile(ScientificSource.GWOSC, setOf(PHY), emptySet(), DateFilterMode.POST_FILTER),

@@ -85,15 +85,6 @@ sealed interface PublicationWindow {
         is YearRange -> String.format(Locale.US, "01/01/%04d", minOf(fromYear, toYear))
     }
 
-    fun fromCompactDate(todayEpochMs: Long = System.currentTimeMillis()): String? =
-        fromIsoDate(todayEpochMs)?.replace("-", "")
-    fun toCompactDate(todayEpochMs: Long = System.currentTimeMillis()): String? =
-        toIsoDate(todayEpochMs)?.replace("-", "")
-    fun fromSlashDate(todayEpochMs: Long = System.currentTimeMillis()): String? =
-        fromIsoDate(todayEpochMs)?.replace("-", "/")
-    fun toSlashDate(todayEpochMs: Long = System.currentTimeMillis()): String? =
-        toIsoDate(todayEpochMs)?.replace("-", "/")
-
     fun fromYear(todayEpochMs: Long = System.currentTimeMillis()): Int? = when (this) {
         AnyTime -> null
         is LastDays -> utcCal(todayEpochMs).apply {
