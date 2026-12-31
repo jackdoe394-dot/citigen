@@ -1314,7 +1314,7 @@ object RomanianStrings {
         "Trove API key" to "Cheie API Trove",
         "Scopus API key" to "Cheie API Scopus",
         "Lens API token" to "Token API Lens",
-        "Web search API key" to "Cheie API căutare web",
+        "Tavily API key (web search)" to "Cheie API Tavily (căutare web)",
         "Web search endpoint" to "Endpoint căutare web",
         "Crawl4AI endpoint" to "Endpoint Crawl4AI",
         "Crawl4AI token" to "Token Crawl4AI",

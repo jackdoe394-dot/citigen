@@ -164,6 +164,73 @@ object ScientificSubjectRouter {
         }
     }
 
+    private val archiveStopWords = setOf(
+        "the", "and", "for", "with", "from", "that", "this", "into", "over",
+        "ancient", "early", "late", "empire", "kingdom", "civilization",
+        "cultures", "culture", "tribes", "republic", "period", "history",
+        "modern", "pre", "classical", "dynasty", "state", "states", "people",
+    )
+
+    /**
+     * Auto-matches query text against the 195 civilizations (including aliases
+     * in parentheses) and all WEB_DIRECTORY archives so the main Science search
+     * bar both routes them to Tavily and surfaces one-tap WebView chips.
+     */
+    fun matchingArchivesForQuery(
+        query: String,
+        allResources: List<ResearchResource> = com.citigen.reader.data.research.ResearchDirectoryData.resources,
+        civilizations: List<com.citigen.reader.data.research.Civilization> = com.citigen.reader.data.research.ResearchDirectoryData.civilizations,
+        limit: Int = 12,
+    ): List<ResearchResource> {
+        val q = query.trim().lowercase(java.util.Locale.ROOT)
+        if (q.length < 3) return emptyList()
+        val tokens = q.split(Regex("[^\\p{L}\\p{Nd}]+")).filter { it.length >= 3 && it !in archiveStopWords }
+        if (tokens.isEmpty()) return emptyList()
+
+        val webById = allResources.filter { it.kind == ResearchResourceKind.WEB_DIRECTORY }.associateBy { it.id }
+        val scores = LinkedHashMap<String, Int>()
+        fun bump(id: String, pts: Int) {
+            if (id in webById) scores[id] = (scores[id] ?: 0) + pts
+        }
+
+        for (civ in civilizations) {
+            val parts = civ.name.lowercase(java.util.Locale.ROOT)
+                .split(Regex("[(),/&]|\\s+-\\s+"))
+                .map { it.trim() }
+                .filter { it.length >= 3 }
+            var civHit = false
+            for (part in parts) {
+                val clean = part.split(Regex("\\s+")).filter { it.length >= 3 && it !in archiveStopWords }
+                val phrase = clean.joinToString(" ")
+                if (phrase.length >= 3 && Regex("\\b${Regex.escape(phrase)}\\b").containsMatchIn(q)) {
+                    civHit = true; break
+                }
+                if (clean.any { tok -> tok.length >= 4 && tok in tokens }) {
+                    civHit = true; break
+                }
+            }
+            if (civHit) civ.resourceIds.forEach { bump(it, 10) }
+        }
+
+        for (res in webById.values) {
+            val nameLow = res.name.lowercase(java.util.Locale.ROOT)
+            val descLow = res.description.lowercase(java.util.Locale.ROOT)
+            val themesLow = res.themes.map { it.lowercase(java.util.Locale.ROOT) }
+            var pts = 0
+            for (tok in tokens) {
+                if (nameLow.contains(tok)) pts += 4
+                if (themesLow.any { it == tok || it.contains(tok) }) pts += 3
+                if (descLow.contains(tok)) pts += 1
+            }
+            if (pts >= 3) bump(res.id, pts)
+        }
+
+        return scores.entries
+            .sortedByDescending { it.value }
+            .take(limit)
+            .mapNotNull { webById[it.key] }
+    }
+
     /** Returns the targeted specialist APIs for a recognized DOI / arXiv / PMID / NCT / OSTI / GW ID. */
     fun sourcesForIdentifier(id: DirectIdentifier): List<ScientificSource> = when (id) {
         is DirectIdentifier.Doi -> buildList {

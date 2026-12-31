@@ -139,7 +139,6 @@ fun ScientificArticlesScreen(
     onBack: () -> Unit,
     onOpenDownloadedPapers: () -> Unit,
     onOpenBook: (String) -> Unit,
-    onOpenResearchDirectory: () -> Unit = {},
     onOpenSettings: (() -> Unit)? = null,
     onOpenApiKeysGuide: (() -> Unit)? = null,
 ) {
@@ -221,7 +220,6 @@ fun ScientificArticlesScreen(
                             DropdownMenuItem(text = { Text("API settings") }, onClick = { showApiMenu = false; onOpenSettings?.invoke() })
                         }
                     }
-                    IconButton(onClick = onOpenResearchDirectory, modifier = Modifier.size(38.dp)) { Icon(Icons.AutoMirrored.Filled.MenuBook, contentDescription = "Research directory", tint = appTheme.accent, modifier = Modifier.size(21.dp)) }
                     IconButton(onClick = onOpenDownloadedPapers, modifier = Modifier.size(38.dp)) { Icon(Icons.Filled.Folder, contentDescription = "Saved papers", tint = appTheme.accent, modifier = Modifier.size(21.dp)) }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = appTheme.cardSurface.copy(alpha = 0.42f)),
@@ -230,12 +228,27 @@ fun ScientificArticlesScreen(
     ) { padding ->
         Column(modifier = Modifier.padding(padding).padding(horizontal = 10.dp, vertical = 6.dp).fillMaxSize(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Box(modifier = Modifier.fillMaxWidth()) {
-                SearchCard(state = state, viewModel = viewModel, sortMode = sortMode, onSortSelected = { sortMode = it }, onOpenResearchDirectory = onOpenResearchDirectory, onOpenTaxonomy = { showTaxonomySheet = true })
+                SearchCard(state = state, viewModel = viewModel, sortMode = sortMode, onSortSelected = { sortMode = it }, onOpenTaxonomy = { showTaxonomySheet = true })
             }
             if (state.isSearching && state.totalSources > 1) {
                 Text("Answered ${state.completedSources} of ${state.totalSources} databases…", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             if (state.isSearching) { LinearProgressIndicator(Modifier.fillMaxWidth()) }
+            val matchedArchives = remember(state.query) {
+                com.citigen.reader.data.scientific.ScientificSubjectRouter.matchingArchivesForQuery(state.query, limit = 10)
+            }
+            if (matchedArchives.isNotEmpty()) {
+                Row(
+                    modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text("Archives:", style = MaterialTheme.typography.labelSmall, color = appTheme.accent)
+                    matchedArchives.forEach { arch ->
+                        SciencePill(arch.name.take(26), selected = false, onClick = { openWeb(arch.url) })
+                    }
+                }
+            }
             ResultsPane(state = state, viewModel = viewModel, sortMode = sortMode, openWeb = openWeb, onCite = { citingArticle = it }, onSnowball = viewModel::loadSnowball, listState = resultsListState, modifier = Modifier.fillMaxWidth().weight(1f))
         }
     }
@@ -296,16 +309,10 @@ private fun SearchCard(
     viewModel: ScientificArticlesViewModel,
     sortMode: ScienceSortMode,
     onSortSelected: (ScienceSortMode) -> Unit,
-    onOpenResearchDirectory: () -> Unit,
     onOpenTaxonomy: () -> Unit,
 ) {
     val accent = LocalAppTheme.current.accent
     val activeDbs = state.selectedSources.size + if (state.webBridgeActive) state.webResourceCount else 0
-    val dbPill = when {
-        state.activeFilterCount > 0 -> "Filters: ${state.activeFilterCount}"
-        state.webBridgeActive -> "${state.selectedSources.size}+${state.webResourceCount} DBs"
-        else -> "${state.selectedSources.size} DBs"
-    }
     Column(verticalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
         Surface(shape = RoundedCornerShape(10.dp), color = SciFiPanel.copy(alpha = 0.45f), border = BorderStroke(1.dp, accent.copy(alpha = 0.85f)), modifier = Modifier.fillMaxWidth().heightIn(min = 38.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth().padding(start = 12.dp, end = 4.dp, top = 4.dp, bottom = 4.dp)) {
@@ -342,15 +349,10 @@ private fun SearchCard(
             ScienceMenuPill(state.source.displayName, ScientificSource.entries.filter { it != ScientificSource.WEB_SEARCH }, { it.displayName }, viewModel::setSource)
             ScienceMenuPill("Sort: ${sortMode.label}", ScienceSortMode.entries.toList(), { it.label }, onSortSelected)
             SciencePill("Curated", selected = state.curatedOnly, onClick = { viewModel.setCuratedOnly(!state.curatedOnly) })
-            SciencePill(dbPill, selected = state.activeFilterCount > 0, onClick = onOpenResearchDirectory)
         }
         Row(modifier = Modifier.fillMaxWidth().padding(horizontal = 2.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
             val status = state.activeRouteNote ?: if (state.source != ScientificSource.ALL) "Searching ${state.source.displayName}" else "${state.subjectPreset.shortLabel} preset · $activeDbs total DBs"
             Text(status, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
-            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.clip(RoundedCornerShape(6.dp)).clickable(onClick = onOpenResearchDirectory).padding(horizontal = 4.dp, vertical = 2.dp)) {
-                Text("Directory", style = MaterialTheme.typography.labelSmall, color = accent, maxLines = 1, softWrap = false)
-                Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null, tint = accent, modifier = Modifier.size(15.dp))
-            }
         }
     }
 }

@@ -276,7 +276,9 @@ class ScientificArticlesRepository(context: Context) {
             val webSubs = taxonomyNode?.citigenWebSubjects?.takeIf { it.isNotEmpty() } ?: subFilter?.webSubjects.orEmpty()
             val webHits = if (page == 1 && plan.directIdentifier == null && allDirectoryResources.isNotEmpty()) {
                 val matched = ScientificSubjectRouter.matchingWebResources(taxonomyNode?.preset ?: subFilter?.preset ?: preset, allDirectoryResources, window, expandAll)
-                if (webSubs.isEmpty()) matched else matched.filter { r -> r.subjects.any { it in webSubs } }.ifEmpty { matched }
+                val scoped = if (webSubs.isEmpty()) matched else matched.filter { r -> r.subjects.any { it in webSubs } }.ifEmpty { matched }
+                val civDirect = ScientificSubjectRouter.matchingArchivesForQuery(trimmed, allDirectoryResources, limit = 20)
+                (civDirect + scoped).distinctBy { it.id }
             } else emptyList()
             val raw = searchSelected(
                 query = trimmed,

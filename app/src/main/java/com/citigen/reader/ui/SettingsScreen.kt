@@ -1370,11 +1370,10 @@ fun SettingsScreen(
                     ApiKeyField("Lens API token", settings.scientific.lensApiToken) { value ->
                         settingsRepository.updateScientific { it.copy(lensApiToken = value) }
                     }
-                    ApiKeyField("Web search API key", settings.scientific.webSearchApiKey) { value ->
-                        settingsRepository.updateScientific { it.copy(webSearchApiKey = value) }
-                    }
-                    ApiKeyField("Web search endpoint", settings.scientific.webSearchEndpoint, secret = false) { value ->
-                        settingsRepository.updateScientific { it.copy(webSearchEndpoint = value) }
+                    ApiKeyField("Tavily API key (web search)", settings.scientific.webSearchApiKey) { value ->
+                        settingsRepository.updateScientific {
+                            it.copy(webSearchApiKey = value, webSearchEndpoint = "")
+                        }
                     }
                     ApiKeyField("Crawl4AI endpoint", settings.scientific.crawl4aiEndpoint, secret = false) { value ->
                         settingsRepository.updateScientific { it.copy(crawl4aiEndpoint = value) }

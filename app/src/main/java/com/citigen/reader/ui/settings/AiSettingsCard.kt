@@ -253,8 +253,8 @@ fun AiSettingsCard(
                     fontWeight = FontWeight.SemiBold,
                 )
                 Text(
-                    text = "A free Tavily key (1,000 searches/month, no card) keeps research " +
-                        "database lookups fast and reliable. Without it the app uses DuckDuckGo Lite.",
+                    text = "A free Tavily key (1,000 searches/month, no card) powers unified " +
+                        "web search across research archives. Without it, all academic APIs and direct archive links still work.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )

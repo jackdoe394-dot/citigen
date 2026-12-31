@@ -562,9 +562,9 @@ class ScientificArticlesViewModel(
             state.source != ScientificSource.ALL ->
                 "No result found in ${state.source.displayName}. Try another word or field."
             web > 0 && !state.webBridgeActive && state.selectedSources.isEmpty() ->
-                "$web selected websites need the web-search key. The API databases returned nothing."
+                "$web selected websites need a Tavily API key. The API databases returned nothing."
             web > 0 && !state.webBridgeActive ->
-                "No API result. $web selected websites still need the web-search key in the Science settings."
+                "No API result. $web selected websites still need a Tavily API key in the Science settings."
             else ->
                 "No open-access result found. Try another word, field or database."
         }

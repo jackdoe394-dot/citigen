@@ -104,7 +104,6 @@ import com.citigen.reader.data.repository.LibraryIndexRepository
 import com.citigen.reader.viewmodel.LibrarySearchViewModel
 import com.citigen.reader.viewmodel.LibraryViewModel
 import com.citigen.reader.viewmodel.ReaderViewModel
-import com.citigen.reader.viewmodel.ResearchDirectoryViewModel
 import com.citigen.reader.viewmodel.ScientificArticlesViewModel
 import com.citigen.reader.viewmodel.SourceHealthViewModel
 import com.citigen.reader.viewmodel.TranslationProgressViewModel
@@ -127,7 +126,6 @@ internal object Route {
 
     const val SCIENTIFIC_ARTICLES = "scientific_articles"
     const val SCIENTIFIC_SEARCH = "scientific_search?source={source}&query={query}"
-    const val RESEARCH_DIRECTORY = "research_directory"
     const val DOWNLOADED_PAPERS = "downloaded_papers"
     const val LIBRARY = "library?format={format}"
     const val LIBRARY_SEARCH = "library_search"
@@ -674,9 +672,6 @@ fun ReaderApp(
                 onBack = navController::popBackStack,
                 onOpenDownloadedPapers = { navController.navigate(Route.DOWNLOADED_PAPERS) },
                 onOpenBook = { bookId -> openBookById(bookId) },
-                onOpenResearchDirectory = {
-                    navController.navigate(Route.RESEARCH_DIRECTORY) { launchSingleTop = true }
-                },
                 onOpenSettings = { navController.navigate(Route.SETTINGS) },
                 onOpenApiKeysGuide = { navController.navigate(Route.API_KEYS_GUIDE) },
             )
@@ -723,34 +718,8 @@ fun ReaderApp(
                 onBack = navController::popBackStack,
                 onOpenDownloadedPapers = { navController.navigate(Route.DOWNLOADED_PAPERS) },
                 onOpenBook = { bookId -> openBookById(bookId) },
-                onOpenResearchDirectory = {
-                    navController.navigate(Route.RESEARCH_DIRECTORY) { launchSingleTop = true }
-                },
                 onOpenSettings = { navController.navigate(Route.SETTINGS) },
                 onOpenApiKeysGuide = { navController.navigate(Route.API_KEYS_GUIDE) },
-            )
-        }
-
-        composable(Route.RESEARCH_DIRECTORY) {
-            val viewModel: ResearchDirectoryViewModel = viewModel(
-                factory = viewModelFactory {
-                    initializer {
-                        ResearchDirectoryViewModel(
-                            noteDao = readerApp.database.researchResourceNoteDao(),
-                            filterStore = readerApp.researchFilterStore,
-                        )
-                    }
-                },
-            )
-            ResearchDirectoryScreen(
-                viewModel = viewModel,
-                onBack = navController::popBackStack,
-                onSearchInApp = { source, query ->
-                    navController.navigate(Route.scientificSearch(source, query))
-                },
-                onSearchAll = { query ->
-                    navController.navigate(Route.scientificSearch(ScientificSource.ALL, query))
-                },
             )
         }
 
