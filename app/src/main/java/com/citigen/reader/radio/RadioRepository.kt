@@ -320,6 +320,86 @@ class RadioRepository {
     }
 
     /**
+     * Imports either a single direct stream URL, a remote .m3u/.m3u8/.pls URL,
+     * or raw pasted playlist text (one or more http/https URLs).
+     */
+    suspend fun importFromInput(
+        rawInput: String,
+        customName: String = "",
+    ): Result<List<RadioStation>> = withContext(Dispatchers.IO) {
+        runCatching {
+            val trimmed = rawInput.trimStart('\uFEFF').trim()
+            require(trimmed.isNotEmpty()) { "Paste a stream URL or playlist first." }
+            val cleanName = customName.trim()
+
+            val isMultiLine = trimmed.contains('\n') ||
+                trimmed.startsWith("#EXTM3U", ignoreCase = true) ||
+                trimmed.startsWith("#EXTINF", ignoreCase = true) ||
+                trimmed.contains("[playlist]", ignoreCase = true) ||
+                trimmed.startsWith("File1=", ignoreCase = true)
+
+            if (isMultiLine) {
+                val parsed = parsePlaylistContent(trimmed, fallbackName = cleanName.ifBlank { "Custom Radio" })
+                require(parsed.isNotEmpty()) {
+                    "No playable http:// or https:// radio streams were found in the pasted text."
+                }
+                return@runCatching parsed
+            }
+
+            require(isHttpUrl(trimmed)) { "URL must start with http:// or https://" }
+            val fallbackName = cleanName.ifBlank { deriveStationName(trimmed) }
+            val lowerPath = trimmed.substringBefore('?').substringBefore('#').lowercase(Locale.ROOT)
+            val looksLikeRemotePlaylist = lowerPath.endsWith(".pls") ||
+                lowerPath.endsWith(".m3u") ||
+                lowerPath.endsWith(".m3u8") ||
+                lowerPath.endsWith(".txt") ||
+                lowerPath.contains("raw.githubusercontent.com") ||
+                lowerPath.contains("gist.githubusercontent.com")
+
+            if (looksLikeRemotePlaylist) {
+                val body = runCatching { PublicBookHttp.get(trimmed) }.getOrNull()
+                if (!body.isNullOrBlank() && !isHlsManifest(body)) {
+                    val parsed = parsePlaylistContent(body, fallbackName = fallbackName)
+                    if (parsed.isNotEmpty()) {
+                        return@runCatching if (parsed.size == 1 && cleanName.isNotBlank()) {
+                            listOf(parsed.first().copy(name = cleanName))
+                        } else {
+                            parsed
+                        }
+                    }
+                }
+            }
+
+            listOf(
+                RadioStation(
+                    id = customStationId(trimmed),
+                    name = fallbackName,
+                    countryCode = "",
+                    tags = listOf("custom"),
+                    faviconUrl = null,
+                    homepageUrl = null,
+                    bitrateKbps = 0,
+                    streamUrls = listOf(trimmed),
+                ),
+            )
+        }
+    }
+
+    private fun deriveStationName(url: String): String {
+        val uri = runCatching { java.net.URI(url) }.getOrNull()
+        val lastSeg = uri?.path
+            ?.trim('/')
+            ?.substringAfterLast('/')
+            ?.substringBeforeLast('.')
+            ?.replace('_', ' ')
+            ?.replace('-', ' ')
+            ?.trim()
+            ?.takeIf { it.length >= 3 && !it.equals("stream", ignoreCase = true) && !it.equals("live", ignoreCase = true) }
+        val host = uri?.host?.removePrefix("www.")?.takeIf { it.isNotBlank() }
+        return lastSeg?.replaceFirstChar { it.titlecase(Locale.ROOT) } ?: host ?: "Custom Radio"
+    }
+
+    /**
      * Parses both M3U/M3U8 (including #EXTINF tvg-logo/group-title tags) and PLS files
      * into RadioStation entries.
      */

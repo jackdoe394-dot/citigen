@@ -43,6 +43,7 @@ import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Radio
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.outlined.FavoriteBorder
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -116,6 +117,8 @@ fun RadioScreen(
         if (uri != null) viewModel.importPlaylist(uri)
     }
 
+    var showAddUrlDialog by remember { mutableStateOf(false) }
+
     val appTheme = LocalAppTheme.current
     Scaffold(
         containerColor = Color.Transparent,
@@ -142,6 +145,9 @@ fun RadioScreen(
                         TextButton(onClick = viewModel::tryNextBackupStream) {
                             Text("Mirror ${state.activeStreamIndex + 1}/${state.totalStreamsCount}", color = appTheme.accent)
                         }
+                    }
+                    TextButton(onClick = { showAddUrlDialog = true }) {
+                        Text("+ URL", color = appTheme.accent)
                     }
                     TextButton(onClick = { playlistPicker.launch(arrayOf("*/*")) }) {
                         Text("Import", color = appTheme.accent)
@@ -281,6 +287,16 @@ fun RadioScreen(
                 }
             }
         }
+
+    if (showAddUrlDialog) {
+        AddRadioUrlDialog(
+            onDismiss = { showAddUrlDialog = false },
+            onConfirm = { urlText, stationName ->
+                showAddUrlDialog = false
+                viewModel.importFromUrlOrText(urlText, stationName)
+            },
+        )
+    }
 }
 
 @Composable
@@ -581,4 +597,56 @@ private fun RadioStationCard(
             }
         }
     }
+}
+
+@Composable
+private fun AddRadioUrlDialog(
+    onDismiss: () -> Unit,
+    onConfirm: (urlOrPlaylist: String, customName: String) -> Unit,
+) {
+    var nameInput by remember { mutableStateOf("") }
+    var urlInput by remember { mutableStateOf("") }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Add radio URL or playlist") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text(
+                    text = "Paste a direct stream URL, a remote .m3u / .m3u8 / .pls link, or multi-line M3U/PLS text.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                OutlinedTextField(
+                    value = nameInput,
+                    onValueChange = { nameInput = it },
+                    label = { Text("Station name (optional)") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                OutlinedTextField(
+                    value = urlInput,
+                    onValueChange = { urlInput = it },
+                    label = { Text("Stream URL or playlist") },
+                    placeholder = { Text("https://.../stream.mp3 or .m3u / .pls") },
+                    minLines = 3,
+                    maxLines = 6,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
+        },
+        confirmButton = {
+            TextButton(
+                enabled = urlInput.isNotBlank(),
+                onClick = { onConfirm(urlInput, nameInput) },
+            ) {
+                Text("Add")
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text("Cancel")
+            }
+        },
+    )
 }

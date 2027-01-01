@@ -606,6 +606,36 @@ class RadioViewModel(application: Application) : AndroidViewModel(application) {
         )
     }
 
+    fun importFromUrlOrText(rawInput: String, customName: String = "") = viewModelScope.launch {
+        _uiState.update { it.copy(statusBanner = "Adding radio stream…") }
+        repository.importFromInput(rawInput, customName).fold(
+            onSuccess = { imported ->
+                val mergedFavorites = (imported + _uiState.value.favoriteStations)
+                    .distinctBy { it.id }
+                saveFavorites(mergedFavorites)
+                _uiState.update {
+                    it.copy(
+                        favoriteStations = mergedFavorites,
+                        showFavoritesOnly = true,
+                        statusBanner = if (imported.size == 1) {
+                            "Added \"${imported.first().name}\" to Favorites."
+                        } else {
+                            "Added ${imported.size} stations to Favorites."
+                        },
+                    )
+                }
+                if (imported.size == 1) {
+                    playStation(imported.first())
+                }
+            },
+            onFailure = { error ->
+                _uiState.update {
+                    it.copy(statusBanner = error.message ?: "Could not add radio stream or playlist.")
+                }
+            },
+        )
+    }
+
     fun tryNextBackupStream() {
         if (resolvedUrls.size <= 1) return
         val next = (currentUrlIndex + 1) % resolvedUrls.size
