@@ -1,5 +1,7 @@
 # Third-party notices
 
+Many thanks to the open-source maintainers, researchers, and contributors behind the GitHub repositories and libraries below—their work, engines, curated archives, and ideas made the features implemented in CITIGEN possible.
+
 ## Liseur
 
 Liseur is used as a design reference only. Its source is MIT licensed:
@@ -71,3 +73,12 @@ CITIGEN relies on the following open-source libraries declared in `app/build.gra
 ## GPL-3.0 Compliance
 
 Because CITIGEN integrates GPL-licensed components (including DjVuLibre), this repository is distributed under the **GNU General Public License v3.0** (see `LICENSE`).
+
+## Science Search & Civilization Archives
+
+* **[Didakt (`hexaquarks/didakt`)](https://github.com/hexaquarks/didakt)** — Inspired CITIGEN's improved Science search, subject taxonomy, and expanded open-access research database integration (OpenAlex, arXiv, DOAJ, Europe PMC, HAL, OSTI.gov, USGS, PsyArXiv, eLife, and World Bank).
+* **[maehr/awesome-digital-history](https://github.com/maehr/awesome-digital-history)** — Curated source for 126 regional primary-source digital history archives integrated into CITIGEN's civilization and web search.
+* **[PerseusDL](https://github.com/PerseusDL)** — Classical Greek and Latin TEI-XML corpora surfaced via the live [Scaife Viewer](https://scaife.perseus.org).
+* **[OpenGreekAndLatin](https://github.com/OpenGreekAndLatin)** — Open Greek and Latin (`First1KGreek` / Latin) corpora surfaced via the live [Scaife Viewer](https://scaife.perseus.org).
+* **[cdli-gh](https://github.com/cdli-gh)** — Cuneiform Digital Library Initiative catalog and API ([cdli.earth](https://cdli.earth)).
+* **[micropasts](https://github.com/micropasts)** — MicroPasts Bronze Age Index ([bronze-age-index.micropasts.org](https://bronze-age-index.micropasts.org)) and British Museum / Portable Antiquities Scheme metalwork catalogs.
