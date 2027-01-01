@@ -590,6 +590,83 @@ class OpdsCatalogViewModel(
     )
 
     fun clearStatusMessage() = _uiState.update { it.copy(statusMessage = null) }
+
+    private val _webDownloadStatus = MutableStateFlow<com.citigen.reader.ui.WebDownloadStatus?>(null)
+    val webDownloadStatus: kotlinx.coroutines.flow.StateFlow<com.citigen.reader.ui.WebDownloadStatus?>
+        get() = _webDownloadStatus
+
+    fun clearWebDownloadStatus() { _webDownloadStatus.value = null }
+
+    fun reportWebDownloadError(message: String) {
+        _webDownloadStatus.value = com.citigen.reader.ui.WebDownloadStatus.Error(message)
+        _uiState.update { it.copy(statusMessage = message) }
+    }
+
+    fun downloadWebUrl(
+        appContext: android.content.Context, url: String, userAgent: String,
+        contentDisposition: String?, mimeType: String?, cookies: String?, referer: String?,
+    ) {
+        viewModelScope.launch {
+            try {
+                val payload = com.citigen.reader.ui.WebViewDownloadManager.downloadHttpFile(
+                    appContext, url, userAgent, contentDisposition, mimeType, cookies, referer,
+                ) { label, progress ->
+                    _webDownloadStatus.value = com.citigen.reader.ui.WebDownloadStatus.Downloading(label, progress)
+                }
+                importOrSaveWebPayload(appContext, payload)
+            } catch (ce: CancellationException) {
+                throw ce
+            } catch (e: Exception) {
+                reportWebDownloadError(e.message ?: "Download failed.")
+            }
+        }
+    }
+
+    fun downloadWebDataUrl(
+        appContext: android.content.Context, dataUrl: String,
+        suggestedName: String?, mimeType: String?, sourceUrl: String,
+    ) {
+        viewModelScope.launch {
+            try {
+                _webDownloadStatus.value = com.citigen.reader.ui.WebDownloadStatus.Downloading(suggestedName?.ifBlank { "file" } ?: "file", null)
+                val payload = com.citigen.reader.ui.WebViewDownloadManager.saveDataUrlToFile(appContext, dataUrl, suggestedName, mimeType, sourceUrl)
+                importOrSaveWebPayload(appContext, payload)
+            } catch (ce: CancellationException) {
+                throw ce
+            } catch (e: Exception) {
+                reportWebDownloadError(e.message ?: "Download failed.")
+            }
+        }
+    }
+
+    private suspend fun importOrSaveWebPayload(appContext: android.content.Context, payload: com.citigen.reader.ui.WebDownloadedPayload) {
+        if (payload.isSupportedBook) {
+            val format = CatalogFormat.fromMimeOrUrl(payload.mimeType, payload.displayName)
+            val entry = CatalogEntry(id = "web:${payload.finalUrl.hashCode()}:${System.currentTimeMillis()}", sourceId = "web_browser", title = payload.displayTitle, detailUrl = payload.finalUrl)
+            val imp = importFile(DownloadedBookFile(payload.file, format, entry, payload.finalUrl))
+            if (imp.isSuccess) {
+                val msg = "Added \"${payload.displayTitle}\" to Library."
+                _webDownloadStatus.value = com.citigen.reader.ui.WebDownloadStatus.Success(msg)
+                _uiState.update { it.copy(statusMessage = msg) }
+                return
+            }
+            val saved = runCatching { com.citigen.reader.ui.WebViewDownloadManager.copyToPublicDownloads(appContext, payload.file, payload.displayName, payload.mimeType) }.getOrNull()
+            payload.file.delete()
+            if (saved != null) {
+                val msg = "Saved \"$saved\" to Downloads."
+                _webDownloadStatus.value = com.citigen.reader.ui.WebDownloadStatus.Success(msg)
+                _uiState.update { it.copy(statusMessage = msg) }
+            } else {
+                reportWebDownloadError(imp.exceptionOrNull()?.message ?: "Could not import downloaded book.")
+            }
+        } else {
+            val saved = com.citigen.reader.ui.WebViewDownloadManager.copyToPublicDownloads(appContext, payload.file, payload.displayName, payload.mimeType)
+            payload.file.delete()
+            val msg = "Saved \"$saved\" to Downloads."
+            _webDownloadStatus.value = com.citigen.reader.ui.WebDownloadStatus.Success(msg)
+            _uiState.update { it.copy(statusMessage = msg) }
+        }
+    }
     fun openSettings() = _uiState.update { it.copy(showSettingsDialog = true) }
     fun closeSettings() = _uiState.update { it.copy(showSettingsDialog = false) }
     fun openAddCatalog() = _uiState.update { it.copy(showAddCatalogDialog = true) }

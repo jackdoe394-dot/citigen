@@ -97,6 +97,7 @@ fun OpdsCatalogScreen(
     ) { padding ->
         var headerH by remember { mutableStateOf(0) }
         var directWebUrl by remember { mutableStateOf<String?>(null) }
+        val openInAppWeb: (String) -> Unit = { url -> directWebUrl = url }
         val submitSearchOrUrl: () -> Unit = {
             val direct = normalizeDirectWebUrl(state.searchQuery)
             if (direct != null) directWebUrl = direct else viewModel.submitSearch()
@@ -164,7 +165,17 @@ fun OpdsCatalogScreen(
             }
             val activeWebUrl = directWebUrl
             if (activeWebUrl != null) {
-                OpdsWebBrowserOverlay(initialUrl = activeWebUrl, onClose = { directWebUrl = null })
+                val webDlStatus by viewModel.webDownloadStatus.collectAsState()
+                val webCtx = androidx.compose.ui.platform.LocalContext.current.applicationContext
+                OpdsWebBrowserOverlay(
+                    initialUrl = activeWebUrl,
+                    onClose = { directWebUrl = null },
+                    downloadStatus = webDlStatus,
+                    onDismissDownloadStatus = viewModel::clearWebDownloadStatus,
+                    onDownloadHttpUrl = { url, ua, cd, mime, cookies, referer -> viewModel.downloadWebUrl(webCtx, url, ua, cd, mime, cookies, referer) },
+                    onDownloadDataUrl = { dataUrl, name, mime, srcUrl -> viewModel.downloadWebDataUrl(webCtx, dataUrl, name, mime, srcUrl) },
+                    onDownloadError = viewModel::reportWebDownloadError,
+                )
             } else if (state.isLoading && feed == null) {
                 Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
             } else if (state.errorMessage != null && feed == null) {
@@ -218,11 +229,11 @@ fun OpdsCatalogScreen(
                             }
                         }
                         itemsIndexed(group.entries, key = { i, e -> "g${gIdx}_${i}_${e.id}" }) { _, entry ->
-                            CatalogEntryCard(entry, state.matchStates[entry.id] ?: LibraryMatchState.NotOwned, state.resolvingEntryId == entry.id, state.globalPreferredFormat, { viewModel.onDownloadTapped(entry, onOpenWebUrl) }, { viewModel.onFormatsTapped(entry, onOpenWebUrl) }, { viewModel.cancelDownload(entry.id) }, onOpenBook, { entry.webFallbackUrl()?.let(onOpenWebUrl) }, sourceLabel = if (state.isAllBooksMode) state.catalogs.firstOrNull { it.id == entry.sourceId }?.name else null)
+                            CatalogEntryCard(entry, state.matchStates[entry.id] ?: LibraryMatchState.NotOwned, state.resolvingEntryId == entry.id, state.globalPreferredFormat, { viewModel.onDownloadTapped(entry, openInAppWeb) }, { viewModel.onFormatsTapped(entry, openInAppWeb) }, { viewModel.cancelDownload(entry.id) }, onOpenBook, { entry.webFallbackUrl()?.let(openInAppWeb) }, sourceLabel = if (state.isAllBooksMode) state.catalogs.firstOrNull { it.id == entry.sourceId }?.name else null)
                         }
                     }
                     itemsIndexed(feed?.entries.orEmpty(), key = { i, e -> "e_${i}_${e.id}" }) { _, entry ->
-                        CatalogEntryCard(entry, state.matchStates[entry.id] ?: LibraryMatchState.NotOwned, state.resolvingEntryId == entry.id, state.globalPreferredFormat, { viewModel.onDownloadTapped(entry, onOpenWebUrl) }, { viewModel.onFormatsTapped(entry, onOpenWebUrl) }, { viewModel.cancelDownload(entry.id) }, onOpenBook, { entry.webFallbackUrl()?.let(onOpenWebUrl) }, sourceLabel = if (state.isAllBooksMode) state.catalogs.firstOrNull { it.id == entry.sourceId }?.name else null)
+                        CatalogEntryCard(entry, state.matchStates[entry.id] ?: LibraryMatchState.NotOwned, state.resolvingEntryId == entry.id, state.globalPreferredFormat, { viewModel.onDownloadTapped(entry, openInAppWeb) }, { viewModel.onFormatsTapped(entry, openInAppWeb) }, { viewModel.cancelDownload(entry.id) }, onOpenBook, { entry.webFallbackUrl()?.let(openInAppWeb) }, sourceLabel = if (state.isAllBooksMode) state.catalogs.firstOrNull { it.id == entry.sourceId }?.name else null)
                     }
                     if (feed != null && feed.entries.isEmpty() && feed.groups.isEmpty() && feed.navigationLinks.isEmpty()) item(key = "empty") { Text(when { state.isLoading -> "Checking remaining catalogs…"; state.isAllBooksMode && state.downloadableOnly -> "No downloadable books matched. Turn off \"Downloadable only\" or try another search."; else -> "No results returned. Try another search or Refresh." }, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(16.dp)) }
                     if (feed != null && (feed.prevUrl != null || feed.nextUrl != null)) item(key = "pager") {

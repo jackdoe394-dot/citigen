@@ -641,7 +641,8 @@ fun ScientificWebView(
             url
         }
     }
-    BackHandler(onBack = onBack)
+    val fullscreenController = rememberWebViewFullscreenController()
+    BackHandler(enabled = !fullscreenController.isFullscreen, onBack = onBack)
     Scaffold(
         containerColor = Color.Transparent,
         topBar = {
@@ -677,8 +678,8 @@ fun ScientificWebView(
                 modifier = Modifier.fillMaxSize(),
                 factory = { context ->
                     WebView(context).apply {
-                        settings.javaScriptEnabled = true
-                        settings.domStorageEnabled = true
+                        configureWebViewForUniversalVideo(this)
+                        webChromeClient = fullscreenController.createWebChromeClient()
                         webViewClient = object : WebViewClient() {
                             override fun shouldOverrideUrlLoading(
                                 view: WebView,
@@ -696,6 +697,10 @@ fun ScientificWebView(
                 },
                 update = { webView ->
                     if (webView.url != targetUrl) webView.loadUrl(targetUrl)
+                },
+                onRelease = {
+                    fullscreenController.exitFullscreen()
+                    it.onPause(); it.stopLoading(); it.loadUrl("about:blank"); it.destroy()
                 },
             )
         }
